@@ -82,6 +82,7 @@ async function click(selector) {
     const el = document.querySelector(${JSON.stringify(selector)});
     if (!el) throw new Error('Missing control: ' + ${JSON.stringify(selector)});
     el.click();
+    return safetyTask;
   })()`);
 }
 
@@ -124,8 +125,8 @@ async function register(user) {
   await click('#wc-later');
 }
 
-async function login(user) {
-  await fill([['#login-user', user], ['#login-pass', 'qa-password']]);
+async function login(user, password = 'qa-password') {
+  await fill([['#login-user', user], ['#login-pass', password]]);
   await evaluate("document.querySelector('#login-form').requestSubmit()");
   await waitFor(() => evaluate(`currentUser === ${JSON.stringify(user)} && !document.querySelector('#app-shell').classList.contains('hidden')`), 'login');
 }
@@ -147,7 +148,13 @@ async function installFileHandle(data = '') {
         if (state.fail) throw new Error('Injected write failure');
         return {
           async write(data) { state.data = data; state.writes++; },
-          async close() {}
+          async close() {
+            if (state.holdNextClose) {
+              state.holdNextClose = false;
+              await new Promise(resolve => { state.finishClose = resolve; });
+              state.finishClose = null;
+            }
+          }
         };
       }
     };
@@ -589,6 +596,192 @@ try {
     await waitFor(() => evaluate('JSON.parse(qaFile.data).records.qa_alpha.length === 2'), 'automatic write');
   });
 
+  await test('typing during an automatic file write keeps the same editor, focus and caret', async () => {
+    await withFreshDevice(async () => {
+      await register('qa_typing');
+      await navigate('settings');
+      await installFileHandle();
+      await click('#btn-file-new');
+      await waitFor(() => evaluate('fileConnected && qaFile.writes > 0'), 'typing test binding');
+      await navigate('daily');
+      await evaluate(`window.qaEditor = document.querySelector('#f-content');
+        qaEditor.focus(); qaFile.holdNextClose = true`);
+      await send('Input.insertText', { text: 'Before autosave' });
+      await waitFor(() => evaluate('!!qaFile.finishClose'), 'automatic write awaiting close');
+      await send('Input.insertText', { text: ' and while writing' });
+      const caret = await evaluate('qaEditor.selectionStart');
+      await evaluate(`(async () => { qaFile.finishClose(); await fileTask; })()`);
+      assert.equal(await evaluate('qaEditor.isConnected && document.activeElement === qaEditor'), true,
+        'Completing autosave must not replace or blur the editor');
+      assert.equal(await evaluate('qaEditor.selectionStart'), caret);
+      await send('Input.insertText', { text: ' and still typing' });
+      assert.equal(await evaluate("document.querySelector('#f-content').value"),
+        'Before autosave and while writing and still typing');
+      assert.equal(await evaluate('writeToFileNow()'), true);
+      assert.equal(await evaluate('JSON.parse(qaFile.data).settings.users.qa_typing.draft.content'),
+        'Before autosave and while writing and still typing');
+    });
+  });
+
+  await test('background record and category updates preserve focused fields and selections', async () => {
+    await withFreshDevice(async () => {
+      await register('qa_focus');
+      await navigate('settings');
+      await installFileHandle();
+      await click('#btn-file-new');
+      await waitFor(() => evaluate('fileConnected && qaFile.writes > 0'), 'focus test binding');
+      await navigate('daily');
+      await fill([['#f-content', 'Record available for editing']]);
+      await click('#btn-add');
+      await fill([['#f-category', '\u5176\u4ed6'], ['#f-project', 'Project draft'],
+        ['#f-category-name', 'Category draft'], ['#f-content', 'Content draft']]);
+      for (const selector of ['#f-project', '#f-category-name', '#f-content', '#filter-q', '#m-content']) {
+        if (selector === '#m-content') {
+          await fill([['#filter-q', '']]);
+          await click('[data-act="edit"]');
+        }
+        const before = await evaluate(`(() => {
+          const editor = document.querySelector(${JSON.stringify(selector)});
+          window.qaFocused = editor;
+          editor.focus();
+          editor.setSelectionRange(1, Math.min(5, editor.value.length), 'backward');
+          return [editor.value, editor.selectionStart, editor.selectionEnd, editor.selectionDirection];
+        })()`);
+        assert.equal(await evaluate(`(async () => {
+          clearTimeout(fwTimer);
+          const data = personalBlob(), settings = data.settings.users.qa_focus;
+          settings.categories.push(${JSON.stringify('Synced category ' + selector)});
+          settings.updatedAt = Math.max(Date.now(), (settings.updatedAt || 0) + 1);
+          data.records.qa_focus[0].project = ${JSON.stringify('Synced project ' + selector)};
+          data.records.qa_focus[0].updatedAt = Math.max(Date.now(), data.records.qa_focus[0].updatedAt + 1);
+          qaFile.data = JSON.stringify(data);
+          return syncFromFile();
+        })()`), true);
+        assert.equal(await evaluate('qaFocused.isConnected && document.activeElement === qaFocused'), true, selector);
+        assert.deepEqual(await evaluate('[qaFocused.value, qaFocused.selectionStart, qaFocused.selectionEnd, qaFocused.selectionDirection]'),
+          before, selector + ' selection');
+        assert.equal(await evaluate(`currentSettings().categories.includes(${JSON.stringify('Synced category ' + selector)})`), true);
+        const expected = before[0].slice(0, before[1]) + '_continued' + before[0].slice(before[2]);
+        await send('Input.insertText', { text: '_continued' });
+        assert.equal(await evaluate('qaFocused.value'), expected, selector + ' continued input');
+        if (selector === '#m-content') await click('#m-cancel');
+      }
+    });
+  });
+
+  await test('idle remote drafts update and clear in place without stealing focus', async () => {
+    await withFreshDevice(async () => {
+      await register('qa_idle_draft');
+      await navigate('settings');
+      await installFileHandle();
+      await click('#btn-file-new');
+      await waitFor(() => evaluate('fileConnected && qaFile.writes > 0'), 'idle draft binding');
+      await navigate('daily');
+      await evaluate(`window.qaEditor = document.querySelector('#f-content');
+        document.querySelector('#filter-q').focus()`);
+      assert.equal(await evaluate(`(async () => {
+        const data = personalBlob(), settings = data.settings.users.qa_idle_draft;
+        settings.draft = { date:todayStr(), project:'Remote project', category:'\\u5176\\u4ed6',
+          customCategory:'Remote category', rememberCategory:true, hours:'3', status:'\\u8fdb\\u884c\\u4e2d',
+          content:'Remote unfinished draft' };
+        settings.draftUpdatedAt = Math.max(Date.now(), (settings.draftUpdatedAt || 0) + 1);
+        qaFile.data = JSON.stringify(data);
+        return syncFromFile();
+      })()`), true);
+      assert.equal(await evaluate("qaEditor.isConnected && document.activeElement.id === 'filter-q'"), true);
+      assert.deepEqual(await evaluate(`['f-project','f-category-name','f-hours','f-content'].map(id => document.getElementById(id).value)`),
+        ['Remote project', 'Remote category', '3', 'Remote unfinished draft']);
+      assert.equal(await evaluate("document.querySelector('#f-category-custom').hidden"), false);
+      assert.equal(await evaluate("document.querySelector('#f-category-remember').checked"), true);
+      assert.equal(await evaluate("segVal('f-status')"), '\u8fdb\u884c\u4e2d');
+      assert.equal(await evaluate(`(async () => {
+        const data = personalBlob(), settings = data.settings.users.qa_idle_draft;
+        settings.draft = null;
+        settings.draftUpdatedAt = Math.max(Date.now(), settings.draftUpdatedAt + 1);
+        qaFile.data = JSON.stringify(data);
+        return syncFromFile();
+      })()`), true);
+      assert.equal(await evaluate("qaEditor.isConnected && document.activeElement.id === 'filter-q'"), true);
+      assert.deepEqual(await evaluate(`['f-project','f-category-name','f-hours','f-content'].map(id => document.getElementById(id).value)`),
+        ['', '', '', '']);
+      assert.equal(await evaluate("document.querySelector('#f-category-custom').hidden"), true);
+      assert.equal(await evaluate("document.querySelector('#f-category-remember').checked"), false);
+      assert.equal(await evaluate("segVal('f-status')"), '\u5df2\u5b8c\u6210');
+    });
+  });
+
+  await test('a newer remote draft cannot interrupt active IME composition', async () => {
+    await withFreshDevice(async () => {
+      await register('qa_ime');
+      await navigate('settings');
+      await installFileHandle();
+      await click('#btn-file-new');
+      await waitFor(() => evaluate('fileConnected && qaFile.writes > 0'), 'IME test binding');
+      await navigate('daily');
+      await evaluate(`window.qaEditor = document.querySelector('#f-content');
+        window.qaCompositionEnds = 0;
+        qaEditor.addEventListener('compositionend', () => { qaCompositionEnds++; });
+        qaEditor.focus()`);
+      await send('Input.imeSetComposition', { text: 'zhong', selectionStart: 5, selectionEnd: 5 });
+      assert.equal(await evaluate('qaEditor.value'), 'zhong');
+      assert.equal(await evaluate(`(async () => {
+        clearTimeout(fwTimer);
+        const data = personalBlob(), settings = data.settings.users.qa_ime;
+        settings.draft.content = 'Draft from another device';
+        settings.draftUpdatedAt = Math.max(Date.now(), settings.draftUpdatedAt + 1);
+        qaFile.data = JSON.stringify(data);
+        return syncFromFile();
+      })()`), true);
+      assert.equal(await evaluate('qaEditor.isConnected && document.activeElement === qaEditor'), true);
+      assert.equal(await evaluate('qaEditor.value'), 'zhong');
+      assert.equal(await evaluate('qaCompositionEnds'), 0, 'Background sync must not end composition');
+      assert.equal(await evaluate('JSON.parse(qaFile.data).settings.users.qa_ime.draft.content'), 'zhong');
+      await send('Input.imeSetComposition', { text: 'zhongwen', selectionStart: 8, selectionEnd: 8 });
+      assert.equal(await evaluate('qaEditor.value'), 'zhongwen');
+      await send('Input.insertText', { text: '\u4e2d\u6587' });
+      assert.equal(await evaluate('qaEditor.value'), '\u4e2d\u6587');
+      assert.equal(await evaluate('qaCompositionEnds'), 1);
+      assert.equal(await evaluate('writeToFileNow()'), true);
+      assert.equal(await evaluate('JSON.parse(qaFile.data).settings.users.qa_ime.draft.content'), '\u4e2d\u6587');
+    });
+  });
+
+  await test('typing after a remote draft merge survives delayed file completion', async () => {
+    await withFreshDevice(async () => {
+      await register('qa_merge_typing');
+      await navigate('settings');
+      await installFileHandle();
+      await click('#btn-file-new');
+      await waitFor(() => evaluate('fileConnected && qaFile.writes > 0'), 'merge typing binding');
+      await navigate('daily');
+      const remote = await evaluate('personalBlob()');
+      await fill([['#f-content', 'Local record absent from the remote snapshot']]);
+      await click('#btn-add');
+      await evaluate(`(() => {
+        clearTimeout(fwTimer);
+        const data = ${JSON.stringify(remote)}, settings = data.settings.users.qa_merge_typing;
+        settings.draft = { content:'Remote draft' };
+        settings.draftUpdatedAt = Math.max(Date.now(), currentSettings().draftUpdatedAt + 1);
+        qaFile.data = JSON.stringify(data);
+        qaFile.holdNextClose = true;
+        window.qaEditor = document.querySelector('#f-content');
+        qaEditor.blur();
+        window.qaSync = syncFromFile();
+      })()`);
+      await waitFor(() => evaluate('!!qaFile.finishClose'), 'merged file awaiting close');
+      assert.equal(await evaluate('qaEditor.value'), 'Remote draft');
+      await evaluate('qaEditor.focus(); qaEditor.setSelectionRange(qaEditor.value.length, qaEditor.value.length)');
+      await send('Input.insertText', { text: ' with local continuation' });
+      await evaluate(`(async () => { qaFile.finishClose(); await qaSync; })()`);
+      assert.equal(await evaluate('qaEditor.isConnected && document.activeElement === qaEditor'), true);
+      assert.equal(await evaluate('qaEditor.value'), 'Remote draft with local continuation');
+      assert.equal(await evaluate('writeToFileNow()'), true);
+      assert.equal(await evaluate('JSON.parse(qaFile.data).settings.users.qa_merge_typing.draft.content'),
+        'Remote draft with local continuation');
+      assert.equal(await evaluate('JSON.parse(qaFile.data).records.qa_merge_typing.length'), 1);
+    });
+  });
+
   await test('switching accounts restores separate JSON bindings without leaking data', async () => {
     await evaluate('window.qaAlphaFile = qaFile; window.qaAlphaHandle = qaHandle');
     await logout();
@@ -606,6 +799,57 @@ try {
     await evaluate(`window.qaFile = qaAlphaFile; window.qaHandle = qaAlphaHandle;
       window.showSaveFilePicker = async () => qaHandle; window.showOpenFilePicker = async () => [qaHandle]`);
   });
+
+  await test('password change and manual login restore the file without a stale unbound warning', () => withFreshDevice(async () => {
+    await register('qa_relogin');
+    await fill([['#f-content','Retained record']]);
+    await click('#btn-add');
+    await installFileHandle();
+    await evaluate('bindNewFile()');
+    await navigate('settings');
+    await fill([['#pwd-old','qa-password'],['#pwd-new','qa-new-password']]);
+    await click('#btn-pwd');
+    await waitFor(() => evaluate(`$('#pwd-new').value === ''`),'password update');
+    await logout();
+    assert.equal(await evaluate('JSON.parse(qaFile.data).accounts.qa_relogin.hash === blob.accounts.qa_relogin.hash'),true);
+    await evaluate(`qaHandle.queryPermission = () => new Promise(resolve => { window.finishPermission = resolve; }); void 0`);
+    await login('qa_relogin','qa-new-password');
+    await waitFor(() => evaluate('!!window.finishPermission'), 'delayed permission');
+    assert.equal(await evaluate(`$('#banner-root').childElementCount`),0);
+    assert.match(await evaluate(`$('#storage-location').textContent`),/正在恢复/);
+    await navigate('settings');
+    assert.equal(await evaluate(`$('#btn-file-new').disabled && !$('#ds-reconnect')`),true);
+    await evaluate(`finishPermission('granted')`);
+    await waitFor(() => evaluate('!fileRestoring && fileConnected'), 'restored binding');
+    assert.deepEqual(await evaluate(`[fileHandle === qaHandle, diskStatus()[0], $('#banner-root').childElementCount,
+      !!$('#btn-file-unbind'),myRecords()[0].content]`),[true,'saved',0,true,'Retained record']);
+    await logout();
+    await evaluate(`qaHandle.queryPermission = async () => 'prompt'; void 0`);
+    await login('qa_relogin','qa-new-password');
+    await waitFor(() => evaluate(`!!$('#bn-reconnect')`),'permission warning');
+    assert.equal(await evaluate(`!!$('#bn-bind')`),false);
+    await click('#bn-reconnect');
+    await waitFor(() => evaluate(`fileConnected && !$('#banner-root').childElementCount`),'reconnect clears warning');
+  }));
+
+  await test('unbound banner opens existing JSON separately from creating a file', () => withFreshDevice(async () => {
+    await register('qa_picker');
+    const backup = await evaluate(`personalBlob()`);
+    await logout();
+    await installFileHandle(backup);
+    await evaluate(`window.picks = [];
+      window.showOpenFilePicker = async () => { picks.push('open'); return [qaHandle]; };
+      window.showSaveFilePicker = async () => { picks.push('save'); throw new DOMException('cancel','AbortError'); }; void 0`);
+    await login('qa_picker');
+    await waitFor(() => evaluate(`!!$('#bn-bind')`),'unbound banner');
+    await click('#bn-bind');
+    await waitFor(() => evaluate(`fileConnected && !$('#banner-root').childElementCount`),'open existing JSON');
+    assert.deepEqual(await evaluate('picks'),['open']);
+    await evaluate('unbindFile()');
+    await click('#bn-new');
+    assert.deepEqual(await evaluate('picks'),['open','save']);
+    assert.equal(await evaluate(`!!$('#bn-bind') && !fileHandle`),true);
+  }));
 
   await test('unbind and existing-file binding update the status controls', async () => {
     await navigate('settings');
@@ -714,7 +958,7 @@ try {
   await test('legacy JSON import normalizes accounts, deduplicates and updates', async () => {
     const data = await evaluate(`({
       backup: {
-        accounts: { ' LegacyUser ': { ...blob.accounts.qa_alpha, name: 'LegacyUser' } },
+        accounts: { ' LegacyUser ': { ...blob.accounts.qa_alpha, userId:uid(), name: 'LegacyUser' } },
         records: { ' LegacyUser ': [{
           date: todayStr(), content: 'Legacy record', project: 'Imported',
           category: CATEGORIES[0], status: '\\u5df2\\u5b8c\\u6210', createdAt: 123
@@ -906,7 +1150,7 @@ try {
   await test('legacy multi-account JSON retains other accounts while personal export stays isolated', async () => {
     const legacy = await evaluate(`(() => {
       const data = personalBlob();
-      data.accounts.legacy_peer = { ...currentAccount(), name:'legacy_peer' };
+      data.accounts.legacy_peer = { ...currentAccount(), userId:uid(), name:'legacy_peer' };
       data.records.legacy_peer = [{
         id:'peer-record', date:todayStr(), content:'Keep this other account',
         category:CATEGORIES[0], createdAt:123, updatedAt:123
@@ -942,10 +1186,627 @@ try {
     assert.equal(await evaluate('JSON.parse(qaFile.data).records.qa_alpha.length'), 1);
   });
 
+  await test('logout clears registration passwords', () => withFreshDevice(async () => {
+    await register('qa_reset');
+    await logout();
+    assert.deepEqual(await evaluate(`[$('#reg-pass').value, $('#reg-pass2').value]`), ['', '']);
+  }));
+
+  await test('two tabs keep both records after reload and stale tabs cannot undo replacement', () => withFreshDevice(async () => {
+    await register('qa_tabs');
+    const first = sessionId;
+    const { browserContextId } = (await send('Target.getTargetInfo')).targetInfo;
+    const { targetId } = await send('Target.createTarget', { url:'about:blank', browserContextId }, null);
+    const second = (await send('Target.attachToTarget', { targetId, flatten:true }, null)).sessionId;
+    sessionId = second;
+    await send('Runtime.enable');
+    await send('Page.navigate', { url:pathToFileURL(app).href });
+    await waitFor(() => evaluate(`!!document.querySelector('#btn-add')`), 'second tab');
+    const empty = await evaluate('personalBlob()');
+    for (const [tab, text] of [[first, 'first'], [second, 'second']]) {
+      sessionId = tab;
+      await fill([['#f-content', text]]);
+      await click('#btn-add');
+    }
+    sessionId = first;
+    await reload();
+    assert.deepEqual(await evaluate('myRecords().map(row => row.content).sort()'), ['first', 'second']);
+    await importData(empty);
+    await click('#imp-replace');
+    await click('#confirm-ok');
+    sessionId = second;
+    await fill([['#f-content', 'keep input']]);
+    await click('#btn-add');
+    assert.equal(await evaluate(`$('#f-content').value`), 'keep input');
+    assert.equal(await evaluate('loadLS().records.qa_tabs.length'), 0);
+    sessionId = first;
+  }));
+
+  await test('storage failure preserves input and retry saves exactly once', () => withFreshDevice(async () => {
+    await register('qa_quota');
+    await fill([['#f-content', 'retry me']]);
+    await evaluate(`window.realSet = Storage.prototype.setItem;
+      Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); }`);
+    await click('#btn-add');
+    assert.deepEqual(await evaluate(`[$('#f-content').value, myRecords().length, loadLS().records.qa_quota.length,
+      JSON.parse(localStorage.getItem(dailyDraftKey())).content, $('#toast-root').innerText.includes('记录已保存')]`),
+      ['retry me', 0, 0, 'retry me', false]);
+    await evaluate('Storage.prototype.setItem = realSet; void 0');
+    await click('#btn-add');
+    await reload();
+    assert.deepEqual(await evaluate('myRecords().map(row => row.content)'), ['retry me']);
+  }));
+
+  await test('replacement restores edited and deleted records through repeated file sync', () => withFreshDevice(async () => {
+    await register('qa_restore');
+    for (const text of ['original', 'deleted']) {
+      await fill([['#f-content', text]]);
+      await click('#btn-add');
+    }
+    const backup = await evaluate('personalBlob()');
+    await installFileHandle();
+    await evaluate('bindNewFile()');
+    await evaluate('openEntryModal(myRecords()[0])');
+    await fill([['#m-content', 'revision']]);
+    await click('#m-save');
+    await evaluate('confirmDeleteEntry(myRecords()[1])');
+    await click('#confirm-ok');
+    assert.equal(await evaluate('writeToFileNow()'), true);
+    assert.equal(await evaluate('JSON.parse(qaFile.data).records.qa_restore[0].content'), 'revision');
+    await importData(backup);
+    await click('#imp-replace');
+    await click('#confirm-ok');
+    for (let i = 0; i < 2; i++) {
+      assert.equal(await evaluate('syncFromFile()'), true);
+      assert.deepEqual(await evaluate('JSON.parse(qaFile.data).records.qa_restore.map(r => r.content)'), ['original', 'deleted']);
+    }
+  }));
+
+  await test('replacement before login wins when the remembered file reconnects', () => withFreshDevice(async () => {
+    await register('qa_before_login');
+    await fill([['#f-content', 'backup']]);
+    await click('#btn-add');
+    const backup = await evaluate('personalBlob()');
+    await installFileHandle();
+    await evaluate('bindNewFile()');
+    await click('[data-act="edit"]');
+    await fill([['#m-content', 'later change']]);
+    await click('#m-save');
+    await logout();
+    assert.equal(await evaluate('JSON.parse(qaFile.data).records.qa_before_login[0].content'), 'later change');
+    await importData(backup);
+    await click('#imp-replace');
+    await click('#confirm-ok');
+    await login('qa_before_login');
+    await waitFor(() => evaluate('fileConnected'), 'remembered binding');
+    assert.equal(await evaluate('syncFromFile()'), true);
+    assert.equal(await evaluate('myRecords()[0].content'), 'backup');
+    assert.equal(await evaluate('JSON.parse(qaFile.data).records.qa_before_login[0].content'), 'backup');
+  }));
+
+  await test('remote deletion leaves the open editor recoverable without resurrecting the record', () => withFreshDevice(async () => {
+    await register('qa_conflict');
+    await fill([['#f-content', 'old']]);
+    await click('#btn-add');
+    await installFileHandle();
+    await evaluate('bindNewFile()');
+    await click('[data-act="edit"]');
+    await fill([['#m-content', 'still editing']]);
+    assert.equal(await evaluate(`(async () => {
+      const remote = JSON.parse(qaFile.data);
+      remote.settings.users.qa_conflict.deletedRecords[remote.records.qa_conflict.pop().id] = Date.now();
+      qaFile.data = JSON.stringify(remote);
+      return syncFromFile();
+    })()`), true);
+    await click('#m-save');
+    assert.deepEqual(await evaluate(`[$('#m-content').value, myRecords().length, $('#toast-root').innerText.includes('已在其他页面或设备删除')]`),
+      ['still editing', 0, true]);
+  }));
+
+  const planSample = {
+    type:'work-link', version:1, linkId:'qa-link', createdBy:'workPlan', createdAt:new Date().toISOString(),
+    accounts:{ gongji:null, workPlan:{ userId:'planner-01', username:'other_name' } },
+    workLogs:[{ id:'day1', taskId:'task1', date:'2026-12-20', project:'Project A', content:'First day',
+      durationSeconds:7200, progress:50, status:'in_progress', updatedAt:100 }]
+  };
+  async function openPlan(){
+    await click('#plan-open');
+    await waitFor(() => evaluate(`!!$('#confirm-ok')`), 'plan confirmation');
+  }
+  async function planAction(selector){
+    await click(selector);
+    await waitFor(() => evaluate('!planState.busy'), 'plan operation');
+  }
+  // The browser's private file system needs an HTTP origin, unlike user-picked files.
+  async function withPrivateDirectory(run){
+    const server = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type':'text/html; charset=utf-8' });
+      res.end(html);
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try{
+      await withFreshDevice(async () => {
+        const url = `http://127.0.0.1:${server.address().port}/`;
+        await send('Page.navigate', { url });
+        await waitFor(() => evaluate(`location.href === '${url}' && document.readyState === 'complete' && !!blob`), 'private directory origin');
+        await run();
+      });
+    }finally{ await new Promise(resolve => server.close(resolve)); }
+  }
+  await test('new link uses chosen directory and filename, real handle persists after reload', () => withPrivateDirectory(async () => {
+    await register('qa_directory');
+    await navigate('settings');
+    await evaluate(`navigator.storage.getDirectory().then(dir => { window.showDirectoryPicker = async () => dir; })`);
+    await click('#plan-new');
+    await fill([['#plan-name','custom-name']]);
+    await planAction('#plan-folder');
+    assert.ok(await evaluate(`!!$('#confirm-ok')`), await evaluate(`$('#toast-root').innerText`));
+    await planAction('#confirm-ok');
+    assert.equal(await evaluate('planState.error || ""'), '');
+    const data = await evaluate(`readPlanLink(planState.binding.handle).then(x => x.data)`);
+    assert.equal(data.accounts.gongji.username, 'qa_directory');
+    assert.deepEqual(Object.keys(data.accounts.gongji).sort(), ['userId','username']);
+    assert.deepEqual(data.workLogs, []);
+    await reload();
+    await waitFor(() => evaluate('planState?.binding && !planState.busy'), 'real IndexedDB link restoration');
+    assert.equal(await evaluate('planState.binding.handle.name'), 'custom-name.json');
+    assert.equal(await evaluate('planState.binding.history.length'), 2);
+  }));
+
+  await test('blank links require confirmation and a later planner must be approved', () => withFreshDevice(async () => {
+    await register('qa_empty');
+    await navigate('settings');
+    for(const text of ['', '  \n', '{}']){
+      await installFileHandle(text);
+      await openPlan();
+      await click('#confirm-cancel');
+      assert.equal(await evaluate('qaFile.writes'), 0);
+    }
+    await openPlan();
+    await planAction('#confirm-ok');
+    assert.equal(await evaluate('qaFile.writes'), 1);
+    await evaluate(`{
+      const doc = JSON.parse(qaFile.data);
+      doc.accounts.workPlan = ${JSON.stringify(planSample.accounts.workPlan)};
+      doc.workLogs = ${JSON.stringify(planSample.workLogs)};
+      qaFile.data = JSON.stringify(doc);
+      window.dispatchEvent(new Event('focus'));
+    }`);
+    await waitFor(() => evaluate('!!planState.pending'), 'new peer approval');
+    assert.equal(await evaluate('myRecords().length'), 0);
+    await click('#plan-sync');
+    await planAction('#confirm-ok');
+    assert.equal(await evaluate('myRecords().length'), 1);
+    assert.equal(await evaluate('qaFile.writes'), 1);
+    await evaluate('qaFile.permission = "denied"');
+    await planAction('#plan-sync');
+    assert.match(await evaluate('planState.error'), /授权/);
+    await evaluate('qaFile.permission = "granted"');
+    await planAction('#plan-sync');
+    assert.equal(await evaluate('planState.error'), '');
+    await logout();
+    await register('qa_other');
+    await navigate('settings');
+    assert.equal(await evaluate('!!planState.binding'), false);
+    await planAction('#plan-open');
+    assert.equal(await evaluate(`!!$('#confirm-ok')`), false);
+    assert.equal(await evaluate('myRecords().length'), 0);
+  }));
+
+  await test('planner-first pairing deduplicates by log, preserves edits, respects filters and unlink', () => withFreshDevice(async () => {
+    await register('qa_plan');
+    await installFileHandle(planSample);
+    await navigate('settings');
+    await openPlan();
+    assert.match(await evaluate(`$('#modal-root').textContent`), /other_name/);
+    await planAction('#confirm-ok');
+    await planAction('#plan-sync');
+    assert.equal(await evaluate('myRecords().length'), 1);
+    assert.equal(await evaluate('myRecords()[0].hours'), 2);
+    await evaluate('openEntryModal(myRecords()[0])');
+    await fill([['#m-content','My summary']]);
+    await click('#m-save');
+    await planAction('[data-plan="in_progress"]');
+    await evaluate(`{
+      const doc = JSON.parse(qaFile.data);
+      const first = doc.workLogs[0];
+      doc.workLogs.push({...first,id:'day2',date:'2026-12-21'});
+      Object.assign(first, {updatedAt:200,content:'New title',status:'completed',progress:100,durationSeconds:10800});
+      qaFile.data = JSON.stringify(doc);
+    }`);
+    await planAction('#plan-sync');
+    assert.deepEqual(await evaluate('myRecords().map(x => [x.content,x.hours,x.progress])'), [['My summary',3,100]]);
+    await planAction('[data-plan="in_progress"]');
+    await planAction('#plan-sync');
+    assert.equal(await evaluate('myRecords().length'), 2);
+    await evaluate('confirmDeleteEntry(myRecords()[1])');
+    await click('#confirm-ok');
+    await planAction('#plan-sync');
+    assert.equal(await evaluate('myRecords().length'), 1);
+    assert.equal(await evaluate('qaFile.writes'), 1);
+    await click('#plan-remove');
+    await planAction('#confirm-ok');
+    assert.equal(await evaluate('!!planState.binding'), false);
+    assert.equal(await evaluate('myRecords().length'), 1);
+  }));
+
+  await test('switching files preserves history, manual mode and exact short durations', () => withFreshDevice(async () => {
+    await register('qa_switch');
+    await navigate('settings');
+    await installFileHandle(planSample);
+    await openPlan();
+    await planAction('#confirm-ok');
+    const shortLogs = Array.from({length:6}, (_, index) => ({
+      ...planSample.workLogs[0], id:`minute_${index}`, durationSeconds:60, project:'Minutes'
+    }));
+    await installFileHandle({...planSample,linkId:'second',workLogs:shortLogs});
+    await openPlan();
+    await planAction('#confirm-ok');
+    assert.deepEqual(await evaluate(`[
+      myRecords().length, sumHours(myRecords()), projStats(myRecords()).find(x => x.project === 'Minutes').hours
+    ]`), [7,2.1,0.1]);
+    await planAction('[data-plan="startup"]');
+    await planAction('[data-plan="focus"]');
+    await fill([['[data-plan="minutes"]','0']]);
+    await waitFor(() => evaluate('!planState.busy'), 'manual settings');
+    await evaluate(`window.dispatchEvent(new Event('focus'))`);
+    assert.equal(await evaluate('planState.busy || planState.binding.options.minutes !== 0'), false);
+    await send('Emulation.setDeviceMetricsOverride', { width:390, height:900, deviceScaleFactor:1, mobile:true });
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), true);
+    await evaluate(`{
+      const doc = JSON.parse(qaFile.data);
+      doc.accounts.workPlan.userId = 'changed-peer';
+      qaFile.data = JSON.stringify(doc);
+    }`);
+    await planAction('#plan-sync');
+    assert.match(await evaluate('planState.error'), /账号已变更/);
+    assert.equal(await evaluate('myRecords().length'), 7);
+  }));
+
+  await test('wrong, malformed, duplicate and changed files are never overwritten', () => withFreshDevice(async () => {
+    await register('qa_invalid');
+    await navigate('settings');
+    for(const invalid of ['{', 'null', [], {unrelated:true}, await evaluate('personalBlob()'),
+      {...planSample,version:2}, {...planSample,workLogs:[...planSample.workLogs,...planSample.workLogs]}]){
+      await installFileHandle(invalid);
+      await planAction('#plan-open');
+      assert.equal(await evaluate(`!!$('#confirm-ok') || !!planState.binding || qaFile.writes > 0`), false);
+    }
+    await installFileHandle('');
+    await openPlan();
+    await evaluate('qaFile.data = JSON.stringify(personalBlob())');
+    await planAction('#confirm-ok');
+    assert.equal(await evaluate('qaFile.writes'), 0);
+    assert.equal(await evaluate('!!planState.binding'), false);
+  }));
+
+  await test('daily and pre-clear versions restore only records, failed backups block clearing', () => withFreshDevice(async () => {
+    await register('qa_versions');
+    await waitFor(() => evaluate('!!versionState?.info'), 'daily backup');
+    await fill([['#f-content','snapshot']]);
+    await click('#btn-add');
+    await navigate('settings');
+    await click('#backup-now');
+    await waitFor(() => evaluate('versionState.info.list.length === 2'), 'manual version');
+    await reload();
+    await waitFor(() => evaluate('!!versionState?.info'), 'reload backups');
+    assert.equal(await evaluate('versionState.info.list.length'), 2);
+    await navigate('settings');
+    const clear = async () => {
+      await click('#btn-clear-records');
+      await fill([['#confirm-input','清空']]);
+      await click('#confirm-ok');
+    };
+    await evaluate(`window.originalWrite = idbSet; window.idbSet = async () => { throw new Error('quota'); }; void 0`);
+    await clear();
+    assert.equal(await evaluate('myRecords().length'), 1);
+    await evaluate('window.idbSet = originalWrite; void 0');
+    await clear();
+    assert.deepEqual(await evaluate('[myRecords().length,trashItems().length,versionState.info.list[0].reason]'), [0,1,'清空前']);
+    await fill([['#acc-display','Keep this name']]);
+    await click('#btn-acc-save');
+    await click('#backup-history');
+    await click('[data-version="0"]');
+    await click('#confirm-ok');
+    assert.deepEqual(await evaluate('[myRecords()[0].content,trashItems().length,currentAccount().displayName]'), ['snapshot',0,'Keep this name']);
+  }));
+
+  await test('directory copies exclude credentials and restore via the record picker', () => withPrivateDirectory(async () => {
+    await register('qa_copies');
+    await fill([['#f-content','disk snapshot']]);
+    await click('#btn-add');
+    await navigate('settings');
+    await evaluate(`navigator.storage.getDirectory().then(dir => { window.showDirectoryPicker = async () => dir; })`);
+    await click('#backup-dir');
+    await waitFor(() => evaluate('!!versionState.info?.dir'), 'directory version');
+    const item = await evaluate(`(async () => {
+      const {value:handle} = await versionState.info.dir.values().next();
+      window.showOpenFilePicker = async () => [handle];
+      return JSON.parse(await (await handle.getFile()).text());
+    })()`);
+    assert.equal(item.records[0].content,'disk snapshot');
+    assert.equal('accounts' in item || 'settings' in item,false);
+    await evaluate('updateTrash("remove", [myRecords()[0].id])');
+    await click('#backup-open');
+    await waitFor(() => evaluate(`!!$('#confirm-ok')`), 'backup restore prompt');
+    await click('#confirm-ok');
+    assert.equal(await evaluate('myRecords()[0].content'), 'disk snapshot');
+  }));
+
+  await test('trash bulk restore and permanent removal resist stale file merges', () => withFreshDevice(async () => {
+    await register('qa_bin');
+    for(const text of ['one','two']){
+      await fill([['#f-content',text]]);
+      await click('#btn-add');
+      await click('[data-act="del"]');
+      await click('#confirm-ok');
+    }
+    await navigate('settings');
+    assert.equal(await evaluate(`!!$('#trash-open')`),false);
+    await navigate('trash');
+    assert.equal(await evaluate(`$('#view-root h1').textContent`),'回收站');
+    assert.equal(await evaluate(`$('#trash-badge').textContent`),'2');
+    await click('#trash-all');
+    await click('#trash-restore');
+    assert.equal(await evaluate('myRecords().length'),2);
+    assert.equal(await evaluate(`$('#trash-badge').style.display`),'none');
+    assert.equal(await evaluate(`$('#trash-results .empty b').textContent`),'回收站为空');
+    await evaluate(`updateTrash('remove',myRecords().map(r => r.id));window.stale = personalBlob();void 0`);
+    await click('#trash-all');
+    await click('#trash-purge');
+    await click('#confirm-ok');
+    assert.deepEqual(await evaluate('mergeAccountData(stale,currentUser);[myRecords().length,trashItems().length]'),[0,0]);
+  }));
+
+  await test('trash page filters, preserves selection and confirms permanent deletion', () => withFreshDevice(async () => {
+    await register('qa_trash_view');
+    await evaluate(`{
+      const rows = ['Review tests','Prepare report','Review wiring'].map((content,i) => ({
+        id:uid(), content, date:todayStr(), project:i === 1 ? 'Documentation' : 'Device',
+        source:i === 2 ? 'workPlan' : 'manual', createdAt:Date.now(), updatedAt:Date.now()
+      }));
+      myRecords().push(...rows);
+      updateTrash('remove',rows.map(r => r.id));
+    }`);
+    await navigate('trash');
+    assert.equal(await evaluate(`$('#trash-restore').disabled && !$('#modal-root').children.length`),true);
+    for(const width of [1440,390]){
+      await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width < 500});
+      assert.equal(await evaluate(`$$('.nav-item').every(b => b.getBoundingClientRect().right <= innerWidth + 1) && document.documentElement.scrollWidth <= innerWidth + 1`),true);
+      await capture(`trash-populated-${width}`);
+    }
+    await fill([['#trash-query','review'],['#trash-source','workPlan']]);
+    await click('#trash-all');
+    await evaluate('refreshApp()');
+    assert.deepEqual(await evaluate(`[$('#trash-query').value,$$('[data-trash]:checked').length,$('#trash-restore').disabled]`),['review',1,false]);
+    await click('#trash-restore');
+    assert.deepEqual(await evaluate('myRecords().map(r => r.content)'),['Review wiring']);
+    await fill([['#trash-source',''],['#trash-query','Documentation']]);
+    await click('[data-purge]');
+    await click('#confirm-cancel');
+    assert.equal(await evaluate('trashItems().length'),2);
+    await click('[data-restore]');
+    assert.equal(await evaluate('myRecords()[1].content'),'Prepare report');
+    await fill([['#trash-query','']]);
+    await click('[data-purge]');
+    await click('#confirm-ok');
+    assert.equal(await evaluate('trashItems().length'),0);
+    await navigate('daily');
+    assert.equal(await evaluate(`$$('#daily-list .entry').length`),2);
+  }));
+
+  await test('pending edits cannot be marked saved by an older write', () => withFreshDevice(async () => {
+    await register('qa_status');
+    await installFileHandle();
+    await evaluate('bindNewFile()');
+    await fill([['#f-content','draft A']]);
+    assert.equal(await evaluate('diskStatus()[0]'),'pending');
+    await evaluate('qaFile.holdNextClose = true; window.pendingWrite = writeToFileNow();void 0');
+    await waitFor(() => evaluate('!!qaFile.finishClose'),'held write');
+    assert.equal(await evaluate('diskStatus()[0]'),'writing');
+    await fill([['#f-content','draft B']]);
+    await evaluate('qaFile.finishClose(); pendingWrite');
+    assert.equal(await evaluate('diskStatus()[0]'),'pending');
+    await evaluate('writeToFileNow()');
+    assert.equal(await evaluate('diskStatus()[0]'),'saved');
+  }));
+
+  await test('custom plan preview limits later sync; manual conflicts can merge and resume', () => withFreshDevice(async () => {
+    await register('qa_period');
+    await installFileHandle({...planSample,workLogs:[...planSample.workLogs,{...planSample.workLogs[0],id:'later',date:'2026-12-21'}]});
+    await navigate('settings');
+    await openPlan();
+    await fill([['#plan-range','custom'],['#plan-from','2026-12-20'],['#plan-to','2026-12-19']]);
+    assert.equal(await evaluate(`$('#confirm-ok').disabled`),true);
+    await fill([['#plan-to','2026-12-20']]);
+    assert.match(await evaluate(`$('#plan-preview').textContent`),/新增 1 条/);
+    await planAction('#confirm-ok');
+    await evaluate('openEntryModal(myRecords()[0])');
+    await fill([['#m-content','local text']]);
+    await click('#m-save');
+    await evaluate(`{
+      const doc = JSON.parse(qaFile.data);
+      Object.assign(doc.workLogs[0],{updatedAt:300,content:'plan text'});
+      qaFile.data = JSON.stringify(doc);
+    }`);
+    await planAction('#plan-sync');
+    assert.deepEqual(await evaluate('[myRecords().length,myRecords()[0].conflicts]'),[1,['content']]);
+    for(const action of ['merge','use']){
+      await click('#plan-diffs');
+      await fill([['[data-diff]',action]]);
+      await click('#diff-save');
+      assert.equal(await evaluate('myRecords()[0].content'),action === 'merge' ? 'local text\nplan text' : 'plan text');
+    }
+    assert.equal(await evaluate('planOverrides().length'),0);
+  }));
+
+  await test('unlink in another tab invalidates the remembered link', () => withPrivateDirectory(async () => {
+    await register('qa_tablink');
+    await navigate('settings');
+    await evaluate(`navigator.storage.getDirectory().then(dir => { window.showDirectoryPicker = async () => dir; })`);
+    await click('#plan-new');
+    await planAction('#plan-folder');
+    await planAction('#confirm-ok');
+    const first = sessionId, url = await evaluate('location.href');
+    const { browserContextId } = (await send('Target.getTargetInfo')).targetInfo;
+    const { targetId } = await send('Target.createTarget',{url:'about:blank',browserContextId},null);
+    sessionId = (await send('Target.attachToTarget',{targetId,flatten:true},null)).sessionId;
+    await send('Runtime.enable');
+    await send('Page.navigate',{url});
+    await waitFor(() => evaluate(`document.readyState === 'complete' && !!planState?.binding && !planState.busy`),'second tab binding');
+    await navigate('settings');
+    await click('#plan-remove');
+    await planAction('#confirm-ok');
+    sessionId = first;
+    await waitFor(() => evaluate('!planState.binding && !planState.busy'),'unlink propagation');
+    assert.equal(await evaluate(`!!$('#plan-sync')`),false);
+  }));
+
+  await test('retention prunes old versions and account deletion clears local history', () => withFreshDevice(async () => {
+    await register('qa_retention');
+    await waitFor(() => evaluate('!!versionState?.info'), 'initial version');
+    await navigate('settings');
+    await evaluate(`(async () => {
+      window.oldVersionKey = versionState.key;
+      const info = await readVersions(oldVersionKey);
+      info.list[0].time -= 10 * 864e5;
+      await idbSet(oldVersionKey,info,true);
+    })()`);
+    await fill([['#backup-days','7']]);
+    await waitFor(() => evaluate('versionState.info.days === 7'), 'shorter retention');
+    assert.equal(await evaluate('versionState.info.list.length'),0);
+    await click('#backup-now');
+    await waitFor(() => evaluate('versionState.info.list.length === 1'), 'new version');
+    await click('#btn-del-account');
+    await fill([['#confirm-input','qa_retention']]);
+    await click('#confirm-ok');
+    await waitFor(() => evaluate('currentUser === null && idbGet(oldVersionKey).then(value => !value)'), 'cleared history');
+  }));
+
+  await test('legacy remembered session upgrades only after verification and a readable full backup', () => withFreshDevice(async () => {
+    await evaluate(`(async () => {
+      blob.accounts.old = {name:'Old',displayName:'Original',createdAt:10,salt:'test',hash:await hashPassword('1234','test'),linkUserId:'link-1'};
+      blob.records.old = [{id:'one',date:todayStr(),content:'Retained'}];
+      Object.assign(userSettings('old'),{categories:['Legacy'],draft:{content:'Draft'},ai:{apiKey:'local-only'}});
+      blob.settings.session = {user:'old',expires:Date.now()+60000};
+      saveLS();
+    })()`);
+    await reload();
+    await waitFor(() => evaluate(`currentUser === 'old' && !!$('#security-later')`),'legacy prompt');
+    await click('#security-later');
+    await logout();
+    await login('old','1234');
+    await fill([['#security-pass','wrong']]);
+    await click('#security-go');
+    await waitFor(() => evaluate('!authBusy'),'wrong password');
+    assert.equal(await evaluate('!!currentAccount().userId'), false);
+    await installFileHandle(await evaluate('personalBlob()'));
+    await evaluate(`bindExistingFile()`);
+    await evaluate(`window.realSet = idbSet; idbSet = async () => { throw Error('quota'); }; void 0`);
+    await fill([['#security-pass','1234']]);
+    await click('#security-go');
+    await waitFor(() => evaluate('!authBusy'),'failed upgrade');
+    assert.equal(await evaluate('!!currentAccount().userId'),false);
+    await evaluate(`idbSet = realSet; idbDel = async k => qaBindings.delete(k);
+      window.realSave = saveLS; saveLS = () => false; void 0`);
+    await click('#security-go');
+    await waitFor(() => evaluate('!authBusy'),'upgrade rollback');
+    assert.deepEqual(await evaluate(`[!!currentAccount().userId,[...qaBindings.keys()].some(k => k.startsWith('upgrade:'))]`),[false,false]);
+    await evaluate('saveLS = realSave; void 0');
+    await click('#security-go');
+    await waitFor(() => evaluate(`!!$('#recovery-secret')`),'upgraded');
+    assert.deepEqual(await evaluate(`(async () => {
+      const b = JSON.parse(await idbGet('upgrade:'+currentAccount().userId));
+      return [!!b.accounts.old.userId,b.records.old[0].content,b.settings.users.old.ai.apiKey,
+        b.settings.users.old.draft.content,currentAccount().linkUserId,await localAuth.verify(currentAccount(),'1234'),await writeToFileNow()];
+    })()`),[false,'Retained','local-only','Draft','link-1',true,true]);
+    assert.equal(await evaluate(`JSON.parse(qaFile.data).accounts.old.userId === currentAccount().userId`),true);
+    await click('#secret-done');
+    await logout();
+    await login('old','1234');
+    assert.equal(await evaluate(`!!$('#security-go')`),false);
+  }));
+
+  await test('renaming and rotating recovery credentials preserve identity and reject stale secrets', () => withFreshDevice(async () => {
+    await register('qa_owner');
+    await navigate('settings');
+    await evaluate('window.original = personalBlob(); void 0');
+    await fill([['#pwd-old','qa-password'],['#acc-name','NewName']]);
+    await click('#btn-acc-save');
+    await waitFor(() => evaluate(`currentAccount().name === 'NewName'`),'rename');
+    await click('#btn-security');
+    await fill([['#security-pass','qa-password']]);
+    await click('#security-go');
+    await waitFor(() => evaluate(`!!$('#recovery-secret')`),'new secret');
+    const secret = await evaluate(`$('#recovery-secret').textContent`);
+    assert.equal(await evaluate(`localStorage.getItem(LS_KEY).includes($('#recovery-secret').textContent)`),false);
+    await click('#secret-done');
+    await logout();
+    await click('#forgot');
+    for(const value of ['invalid',secret]){
+      await fill([['#reset-secret',value],['#reset-pass','new-password'],['#reset-confirm','new-password']]);
+      await click('#reset-go');
+      await waitFor(() => evaluate('!authBusy'),'reset');
+      assert.equal(await evaluate(`!!$('#secret-done')`),value === secret);
+    }
+    await click('#secret-done');
+    await click('#forgot');
+    await fill([['#reset-secret',secret],['#reset-pass','other-password'],['#reset-confirm','other-password']]);
+    await click('#reset-go');
+    await waitFor(() => evaluate('!authBusy'),'stale key');
+    assert.equal(await evaluate(`!!$('#secret-done')`),false);
+    await click('#reset-back');
+    await evaluate(`mergeBlob(original)`);
+    await fill([['#login-user','newname'],['#login-pass','new-password']]);
+    await evaluate(`$('#login-form').requestSubmit()`);
+    await waitFor(() => evaluate(`currentUser === 'qa_owner'`),'login by new name');
+    assert.equal(await evaluate(`currentAccount().userId === original.accounts.qa_owner.userId && !accountKey('qa_owner')`),true);
+    assert.equal(await evaluate(`localAuth.verify(currentAccount(),'qa-password')`),false);
+    assert.equal(await evaluate(`(() => {original.accounts.qa_owner.userId = uid(); try{mergeBlob(original);return false;}catch{return true;}})()`),true);
+  }));
+
+  await test('work migration copies only selected fields and skips repeated imports', () => withFreshDevice(async () => {
+    await register('qa_target');
+    await navigate('settings');
+    await evaluate(`window.sourceData = {accounts:{old:{name:'Old',hash:'foreign-secret',linkUserId:'foreign-link'}},
+      records:{old:[{id:'r1',date:todayStr(),content:'Work',source:'workPlan',sourceLinkId:'foreign-link',durationSeconds:3600}]},
+      settings:{users:{old:{ai:{apiKey:'foreign-secret'},categories:['Team'],draft:{content:'Draft'},
+        trash:{r2:{time:Date.now(),record:{id:'r2',date:todayStr(),content:'Removed'}}}}}}}; void 0`);
+    for(let i=0;i<2;i++){
+      await evaluate(`(() => {
+        const d = new DataTransfer(), input = $('#transfer-file');
+        d.items.add(new File([JSON.stringify(sourceData)],'old.json'));
+        input.files = d.files; input.dispatchEvent(new Event('change'));
+      })()`);
+      await waitFor(() => evaluate(`!!$('#transfer-go')`),'preview');
+      if(!i) await click('#transfer-draft');
+      await click('#transfer-trash');
+      await click('#transfer-go');
+    }
+    assert.deepEqual(await evaluate(`[myRecords().length,myRecords()[0].hours,userSettings().categories,userSettings().draft.content,
+      trashItems().length,JSON.stringify(blob).includes('foreign-'),Object.keys(blob.accounts)]`),[1,1,['Team'],'Draft',1,false,['qa_target']]);
+  }));
+
+  await test('recovery download matches the one-time display and is absent from JSON', async () => {
+    await navigate('settings');
+    await click('#btn-security');
+    await fill([['#security-pass','qa-password']]);
+    await click('#security-go');
+    await waitFor(() => evaluate(`!!$('#recovery-secret')`),'recovery display');
+    const secret = await evaluate(`$('#recovery-secret').textContent`);
+    await click('#download-secret');
+    await waitFor(async () => fs.readdirSync(downloads).some(name => name.endsWith('.txt')), 'secret download');
+    const filename = fs.readdirSync(downloads).find(name => name.endsWith('.txt'));
+    assert.equal(fs.readFileSync(path.join(downloads,filename),'utf8'),secret);
+    assert.equal(await evaluate(`JSON.stringify(personalBlob()).includes($('#recovery-secret').textContent)`),false);
+    await click('#secret-done');
+  });
+
   await test('all views fit desktop and mobile widths without runtime errors', async () => {
     for (const width of [1440, 390]) {
       await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 500 });
-      for (const view of ['daily', 'weekly', 'monthly', 'settings']) {
+      for (const view of ['daily', 'weekly', 'monthly', 'trash', 'settings']) {
         await navigate(view);
         if (view === 'daily') {
           await fill([['#f-category', '\u5176\u4ed6']]);

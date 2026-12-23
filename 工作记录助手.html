@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>工记 · 工作记录助手</title>
+<title>工记 2.0 · 工作记录助手</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%234c6ef5'/%3E%3Cpath d='M28 53l15 15 29-34' stroke='%23fff' stroke-width='11' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <script>
 try{
@@ -234,6 +234,15 @@ html.dark .auth-bg::after{opacity:.28}
 .entry-meta{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:7px}
 .entry-text{white-space:pre-wrap; word-break:break-word; line-height:1.7; font-size:14px}
 .entry-actions{margin-left:auto; display:flex; gap:2px; opacity:0; transition:opacity .15s}
+.trash-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:15px 0}
+.trash-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;border-radius:8px}
+.trash-row>.check{align-self:start;padding-top:5px}
+.trash-row:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.trash-row .entry-actions{opacity:1}
+.trash-row .entry-meta{gap:6px}
+.trash-row .entry-text{overflow-wrap:anywhere}
+.trash-row .muted-sm{display:block;margin-top:8px}
+.trash-row .expiring{color:var(--danger)}
 .entry:hover .entry-actions,.day-block .entry .entry-actions{opacity:1}
 @media (hover:none){.entry-actions{opacity:1}}
 .chip{
@@ -303,6 +312,25 @@ html.dark .chip.project{color:hsl(var(--ph) 85% 70%)}
 .ds-dot.green{background:var(--ok)}
 .ds-dot.amber{background:var(--doing)}
 .ds-dot.red{background:var(--danger)}
+.ds-dot.blue{background:var(--accent)}
+#storage-location[data-state="failed"]{color:var(--danger)}
+#storage-location[data-state="writing"]{color:var(--accent)}
+#storage-location[data-state="saved"]{color:var(--ok)}
+#storage-location[data-state="pending"]{color:var(--doing)}
+.history-row{padding:10px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.history-row .btn-row,.history-row .check{margin-top:6px}
+.history-row .check{align-items:flex-start}
+.history-row .check input{flex-shrink:0}
+.history-row .modal-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.modal .modal-foot{flex-wrap:wrap}
+#versions-panel .btn-row{margin-top:10px}
+#versions-panel select{width:auto;padding:5px 8px}
+#versions-panel,.modal-body,.data-status{overflow-wrap:anywhere}
+#plan-panel{overflow-wrap:anywhere}
+#plan-panel .btn-row{margin-top:12px;gap:10px}
+#plan-panel select{width:auto;padding:5px 8px}
+#plan-panel details{margin-top:12px;font-size:13px;color:var(--ink-2)}
+#plan-panel summary{cursor:pointer}
 .ai-fields{display:grid; grid-template-columns:1fr; gap:12px; margin-top:14px}
 .ai-fields .row2{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px}
 .ai-fields .field{min-width:0}
@@ -381,6 +409,12 @@ html.dark .toast{background:var(--surface-3); color:var(--ink); border:1px solid
   .bar-row{grid-template-columns:80px 1fr auto}
   .entry-actions{opacity:1}
 }
+@media (max-width:760px){
+  .sidebar{flex-wrap:wrap;justify-content:space-between;gap:8px}
+  .nav{order:3;flex:0 0 100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+  .nav-item{position:relative;flex-direction:column;gap:4px;justify-content:center;padding:7px 0;font-size:12px}
+  .nav-badge{position:absolute;top:1px;right:0;min-width:16px;height:16px;padding:0 3px;font-size:10px}
+}
 @media (max-width:560px){
   .form-grid{grid-template-columns:1fr}
   .ai-fields .row2{grid-template-columns:1fr}
@@ -408,13 +442,14 @@ html.dark .toast{background:var(--surface-3); color:var(--ink); border:1px solid
       <label class="field"><span>用户名</span><input id="login-user" class="input" autocomplete="username"></label>
       <label class="field"><span>密码</span><input id="login-pass" type="password" class="input" autocomplete="current-password"></label>
       <label class="check"><input type="checkbox" id="login-remember" checked>30 天内免登录</label>
+      <button type="button" class="btn ghost sm" id="forgot">忘记密码？</button>
       <button class="btn primary block" type="submit">登 录</button>
       <p class="auth-hint">所有数据仅保存在本机，不上传任何服务器</p>
     </form>
     <form id="register-form" class="auth-form hidden" autocomplete="off">
       <label class="field"><span>用户名（2-20 位字母、数字、中文或下划线）</span><input id="reg-user" class="input"></label>
       <label class="field"><span>显示名（可选，用于界面展示）</span><input id="reg-display" class="input"></label>
-      <label class="field"><span>密码（至少 4 位）</span><input id="reg-pass" type="password" class="input"></label>
+      <label class="field"><span>密码（至少 8 位）</span><input id="reg-pass" type="password" class="input" autocomplete="new-password"></label>
       <label class="field"><span>确认密码</span><input id="reg-pass2" type="password" class="input"></label>
       <button class="btn primary block" type="submit">创建账号</button>
       <p class="auth-hint">每个账号的数据相互隔离，可多人共用本软件</p>
@@ -440,6 +475,7 @@ html.dark .toast{background:var(--surface-3); color:var(--ink); border:1px solid
       <button class="nav-item active" data-view="daily"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>工作记录</span><em class="nav-badge" id="nav-badge" style="display:none">0</em></button>
       <button class="nav-item" data-view="weekly"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4"/><path d="M16 2v4"/><path d="M3 10h18"/></svg><span>周视图</span></button>
       <button class="nav-item" data-view="monthly"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M8 17v-6"/><path d="M13 17V7"/><path d="M18 17v-9"/></svg><span>月报</span></button>
+      <button class="nav-item" data-view="trash"><span>回收站</span><em class="nav-badge" id="trash-badge" style="display:none">0</em></button>
       <button class="nav-item" data-view="settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><circle cx="9" cy="7" r="2.4"/><path d="M4 17h16"/><circle cx="15" cy="17" r="2.4"/></svg><span>设置</span></button>
     </nav>
     <div class="sidebar-foot">
@@ -477,11 +513,23 @@ function hue(str){
   for(const ch of String(str)) h = (h * 31 + ch.codePointAt(0)) % 360;
   return h;
 }
-function sumHours(list){ return Math.round(list.reduce((a, e) => a + (Number(e.hours) || 0), 0) * 10) / 10; }
+function recordSeconds(e){
+  if(e.source === 'workPlan' && Number.isSafeInteger(e.durationSeconds) && !e.manualFields?.includes('hours')) return e.durationSeconds;
+  return Math.round((Number(e.hours) || 0) * 3600);
+}
+function sumHours(list){ return Math.round(list.reduce((a, e) => a + recordSeconds(e), 0) / 360) / 10; }
 function pct(a, b){ return b ? Math.round(a / b * 100) : 0; }
 function condense(s, max=64){
   const t = String(s || '').split('\n').map(x => x.trim()).filter(Boolean).join('；');
   return t.length > max ? t.slice(0, max) + '…' : t;
+}
+/* 浏览器的文件权限弹窗可能永远不返回，文件相关调用一律限时。 */
+function withTimeout(promise, ms, label){
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error((label || '操作') + '超时')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 /* ========== 日期工具 ========== */
@@ -509,6 +557,7 @@ const ICONS = {
   edit:'<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
   trash:'<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><path d="M10 11v6M14 11v6"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   chevL:'<path d="M15 18l-6-6 6-6"/>',
   chevR:'<path d="M9 18l6-6-6-6"/>',
   sparkles:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/>',
@@ -533,6 +582,7 @@ const APP_VERSION = '1.1.0';
 const fsSupported = typeof window.showSaveFilePicker === 'function';
 
 let blob = null;
+let lastStored = null;
 let currentUser = null;
 let view = 'daily';
 let dailyFilter = { range:'today', project:'', category:'', q:'' };
@@ -542,7 +592,9 @@ let weekAI = null, monthAI = null;
 let fileHandle = null, fileConnected = false;
 let fileOwner = null, fileTask = Promise.resolve(), lastFileSyncAt = 0, fileLegacy = false;
 let backupBannerDismissed = false;
+let fileRestoring = null;
 let fwTimer = null;
+let dirtyRevision = 0, syncedRevision = 0, writingFile = false, fileError = '', browserError = '';
 
 /* ========== 存储层 ========== */
 function defaultBlob(){
@@ -567,17 +619,58 @@ function migrate(b){
   b.savedAt = b.savedAt || 0;
   return b;
 }
-function loadLS(){
+function loadLS(raw = localStorage.getItem(LS_KEY)){
   try{
-    const raw = localStorage.getItem(LS_KEY);
     if(!raw) return null;
     const b = JSON.parse(raw);
     return (b && b.accounts) ? b : null;
   }catch(e){ return null; }
 }
-function saveLS(){
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(blob)); }
-  catch(e){ toast('浏览器本地保存失败：' + e.message, 'error'); }
+// 跨标签页沿用文件同步的记录合并规则；整库替换后旧页面不能写回旧数据。
+function mergeBrowserChanges(){
+  const raw = localStorage.getItem(LS_KEY);
+  if(raw === lastStored) return false;
+  const latest = raw && migrate(JSON.parse(raw));
+  const previous = lastStored && JSON.parse(lastStored);
+  if(!latest || latest.generation !== previous?.generation){
+    throw new Error('其他页面已替换或清除数据，请先保留未保存内容并刷新页面');
+  }
+  for(const user of Object.keys(latest.accounts)){
+    const next = latest.accounts[user];
+    if(next.authRevision !== previous?.accounts[user]?.authRevision && previous?.accounts[user]){
+      blob.accounts[user] = next;
+      if(currentUser === user){
+        clearTimeout(fwTimer);
+        fileRestoring = fileHandle = fileOwner = currentUser = null;
+        fileConnected = false;
+        closeModal(); showAuth();
+        toast('账号安全信息已改变，请重新登录','info');
+      }
+    }
+    mergeAccountData(latest, user, false, true);
+  }
+  if(JSON.stringify(blob.settings.session) === JSON.stringify(previous?.settings.session)){
+    blob.settings.session = latest.settings.session;
+    blob.settings.lastUser = latest.settings.lastUser;
+  }
+  lastStored = raw;
+  return true;
+}
+function saveLS(replace = false){
+  try{
+    if(replace) blob.generation = uid();
+    else mergeBrowserChanges();
+    const raw = JSON.stringify(blob);
+    localStorage.setItem(LS_KEY, raw);
+    lastStored = raw;
+    browserError = '';
+    return true;
+  }catch(e){
+    browserError = e.message;
+    updateDataStatus();
+    toast('浏览器本地保存失败：' + e.message, 'error');
+    return false;
+  }
 }
 function userSettings(user = currentUser){
   const users = blob.settings.users;
@@ -605,14 +698,32 @@ function personalBlob(user = currentUser){
 }
 
 /* 同步按记录更新时间合并，并保留删除标记；个人偏好与草稿各自比较时间。 */
-function mergeAccountData(data, user, preferIncoming = false){
+function checkIdentity(user, incoming){
+  const existing = blob.accounts[user];
+  if(!incoming) return;
+  if(existing && (existing.userId || incoming.userId)){
+    const same = existing.userId && existing.userId === incoming.userId;
+    const legacy = existing.userId && !incoming.userId && Object.hasOwn(existing,'legacyCreatedAt') &&
+      existing.legacyCreatedAt === (incoming.createdAt ?? null);
+    if(!same && !legacy) throw new Error('同名账号身份不一致，请使用「迁移工作数据」');
+  }
+  if(!existing && (accountKey(incoming.name || user) ||
+    (incoming.userId && Object.values(blob.accounts).some(a => a.userId === incoming.userId)))){
+    throw new Error('用户名或账号 ID 已存在，请检查备份');
+  }
+}
+function mergeAccountData(data, user, preferIncoming = false, fromBrowser = false){
   const incoming = data.accounts[user] || blob.accounts[user];
   if(!incoming) return { addedAccounts:0, addedRecords:0, updatedRecords:0 };
   const result = { addedAccounts:0, addedRecords:0, updatedRecords:0 };
   const existing = blob.accounts[user];
+  checkIdentity(user,incoming);
   if(!existing){ blob.accounts[user] = incoming; result.addedAccounts++; }
-  else if((incoming.updatedAt || incoming.createdAt || 0) > (existing.updatedAt || existing.createdAt || 0)){
+  else if(fromBrowser && (incoming.updatedAt || incoming.createdAt || 0) > (existing.updatedAt || existing.createdAt || 0)){
     blob.accounts[user] = incoming;
+  }
+  if(existing?.linkUserId || incoming.linkUserId){
+    blob.accounts[user].linkUserId = existing?.linkUserId || incoming.linkUserId;
   }
   const local = userSettings(user), remote = Object.assign({ theme:data.settings.theme }, data.settings.users[user] || {});
   const hasRemoteSettings = Object.prototype.hasOwnProperty.call(data.settings.users, user);
@@ -624,6 +735,15 @@ function mergeAccountData(data, user, preferIncoming = false){
   Object.entries(remote.deletedRecords || {}).forEach(([id, time]) => {
     merged.deletedRecords[id] = Math.max(merged.deletedRecords[id] || 0, time);
   });
+  // 仅保留与最新删除标记对应的回收站内容，旧文件不能撤销彻底删除。
+  merged.trash = {};
+  for(const source of [local.trash, remote.trash]){
+    for(const [id, item] of Object.entries(source || {})){
+      if(item?.record?.id === id && item.time === merged.deletedRecords[id] && item.time > Date.now() - 30 * 864e5){
+        merged.trash[id] = item;
+      }
+    }
+  }
   if((remote.draftUpdatedAt || 0) > (local.draftUpdatedAt || 0)){
     merged.draft = remote.draft;
     merged.draftUpdatedAt = remote.draftUpdatedAt;
@@ -643,11 +763,13 @@ function mergeAccountData(data, user, preferIncoming = false){
   });
   blob.records[user] = Array.from(records.values()).filter(record =>
     !merged.deletedRecords[record.id] || merged.deletedRecords[record.id] < (record.updatedAt || record.createdAt || 0));
+  for(const row of blob.records[user]) delete merged.trash[row.id];
+  if(!Object.keys(merged.trash).length) delete merged.trash;
   blob.savedAt = Math.max(blob.savedAt || 0, data.savedAt || 0);
   return result;
 }
 
-/* IndexedDB：仅用于记住数据文件句柄 */
+/* IndexedDB：本机文件句柄、联动设置和历史版本。 */
 function idbOpen(){
   return new Promise((res, rej) => {
     const rq = indexedDB.open('gongji_idb', 1);
@@ -666,7 +788,7 @@ async function idbGet(key){
     });
   }catch(e){ return undefined; }
 }
-async function idbSet(key, val){
+async function idbSet(key, val, required = false){
   try{
     const db = await idbOpen();
     await new Promise((res, rej) => {
@@ -675,24 +797,24 @@ async function idbSet(key, val){
       t.oncomplete = () => res();
       t.onerror = () => rej(t.error);
     });
-  }catch(e){}
+  }catch(e){ if(required) throw new Error('无法写入本机数据库，请检查存储权限和剩余空间'); }
 }
 async function idbDel(key){
+  const db = await idbOpen();
   try{
-    const db = await idbOpen();
     await new Promise((res, rej) => {
       const t = db.transaction('kv','readwrite');
       t.objectStore('kv').delete(key);
       t.oncomplete = () => res();
       t.onerror = () => rej(t.error);
     });
-  }catch(e){}
+  }finally{ db.close(); }
 }
 
 /* 数据文件（File System Access API） */
 async function readFromFile(handle){
-  const f = await handle.getFile();
-  const txt = await f.text();
+  const f = await withTimeout(handle.getFile(), 10000, '读取数据文件');
+  const txt = await withTimeout(f.text(), 10000, '读取数据文件');
   if(!txt.trim()) return null;
   return normalizeImportData(JSON.parse(txt));
 }
@@ -701,14 +823,36 @@ async function writeToFileNow(){
   if(!handle || !fileConnected || !owner || !blob.accounts[owner]) return false;
   const action = async () => {
     if(handle !== fileHandle || owner !== fileOwner || !fileConnected) return false;
+    writingFile = true;
+    fileError = '';
+    updateDataStatus();
     try{
       const existing = await readFromFile(handle);
+      if(handle !== fileHandle || owner !== fileOwner || owner !== currentUser) return false;
+      mergeBrowserChanges();
       const existingText = existing && JSON.stringify(existing);
       if(existing && !existing.accounts[owner]) throw new Error('所选文件属于其他账号，已停止写入');
       const before = JSON.stringify(personalBlob(owner));
-      const draftBefore = userSettings(owner).draftUpdatedAt;
-      const categoriesBefore = JSON.stringify(userSettings(owner).categories);
+      const settingsBefore = userSettings(owner);
+      const editingDraft = currentUser === owner && view === 'daily' && $('#daily-form')?.contains(document.activeElement);
+      const diskAccount = existing?.accounts[owner];
+      if(diskAccount?.authRevision && diskAccount.authRevision !== currentAccount().authRevision &&
+        !currentAccount().previousRevisions?.includes(diskAccount.authRevision)){
+        throw new Error('文件的账号凭据已在其他设备修改，请先单独备份并核对最新版本');
+      }
       if(existing) mergeAccountData(existing, owner);
+      const settings = userSettings(owner);
+      const draftChanged = (settingsBefore.draftUpdatedAt || 0) !== (settings.draftUpdatedAt || 0);
+      // Keep an active draft (including IME input); apply idle drafts in place before file I/O.
+      if(draftChanged && editingDraft){
+        settings.draft = settingsBefore.draft;
+        settings.draftUpdatedAt = Math.max(Date.now(), (settings.draftUpdatedAt || 0) + 1);
+      }else if(draftChanged && currentUser === owner && view === 'daily'){
+        restoreDailyDraft();
+        autoGrow($('#f-content'));
+      }
+      // Snapshot the merge before file I/O: subsequent typing is not a remote update.
+      const changed = before !== JSON.stringify(personalBlob(owner));
       let data = personalBlob(owner);
       fileLegacy = !!existing && Object.keys(existing.accounts).length > 1;
       /* 旧版多账号文件保留其他账号，避免迁移时截断原有数据。 */
@@ -720,27 +864,31 @@ async function writeToFileNow(){
         existing.settings.session = null;
         data = existing;
       }
-      saveLS();
+      const revision = dirtyRevision;
+      if(!saveLS()) return false;
       if(!existing || existingText !== JSON.stringify(data)){
-        const writable = await handle.createWritable();
-        await writable.write(JSON.stringify(data, null, 2));
-        await writable.close();
+        const writable = await withTimeout(handle.createWritable(), 10000, '打开数据文件');
+        await withTimeout(writable.write(JSON.stringify(data, null, 2)), 10000, '写入数据文件');
+        await withTimeout(writable.close(), 10000, '保存数据文件');
       }
       lastFileSyncAt = Date.now();
-      if(currentUser === owner && before !== JSON.stringify(personalBlob(owner))){
+      syncedRevision = revision;
+      if(currentUser === owner && changed){
         applyTheme();
-        if(view === 'daily' && (draftBefore !== userSettings(owner).draftUpdatedAt || categoriesBefore !== JSON.stringify(userSettings(owner).categories))){
-          buildDaily();
-        }else refreshApp();
+        refreshApp();
       }
       updateDataStatus();
       return true;
     }catch(e){
       fileConnected = false;
+      fileError = e.message || String(e);
       toast('同步数据文件失败：' + (e.message || e), 'error');
       updateDataStatus();
       showReconnectBanner();
       return false;
+    }finally{
+      writingFile = false;
+      updateDataStatus();
     }
   };
   const task = fileTask.then(action, action);
@@ -748,6 +896,8 @@ async function writeToFileNow(){
   return task;
 }
 function scheduleFileWrite(){
+  dirtyRevision++;
+  updateDataStatus();
   if(!fileHandle || !fileConnected || fileOwner !== currentUser) return;
   clearTimeout(fwTimer);
   fwTimer = setTimeout(writeToFileNow, 800);
@@ -755,24 +905,39 @@ function scheduleFileWrite(){
 async function syncFromFile(){
   return writeToFileNow();
 }
-async function restoreFileHandle(user = currentUser){
+// 手动登录和免登录共用恢复流程，旧请求不能覆盖后来选定的文件。
+async function restoreFileHandle(){
+  const user = currentUser;
   if(!fsSupported || !user) return;
+  const request = fileRestoring = {};
+  const active = () => currentUser === user && fileRestoring === request;
+  clearBanner();
   try{
-    let h = await idbGet('fileHandle:' + user);
+    let h = await withTimeout(idbGet('fileHandle:' + user), 4000, '读取文件绑定');
     if(h === undefined){
-      const legacy = await idbGet('fileHandle');
-      if(legacy && await legacy.queryPermission({ mode:'readwrite' }) === 'granted'){
+      const legacy = await withTimeout(idbGet('fileHandle'), 4000, '读取文件绑定');
+      if(legacy && await withTimeout(legacy.queryPermission({ mode:'readwrite' }), 4000, '文件权限检查') === 'granted'){
         const data = await readFromFile(legacy);
-        if(data && data.accounts[user]){ h = legacy; await idbSet('fileHandle:' + user, h); }
+        if(active() && data?.accounts[user]){ h = legacy; await idbSet('fileHandle:' + user, h); }
       }
     }
-    if(!h) return;
+    if(!h || !active()) return;
     fileHandle = h; fileOwner = user;
-    const perm = await h.queryPermission({ mode:'readwrite' });
+    const perm = await withTimeout(h.queryPermission({ mode:'readwrite' }), 4000, '文件权限检查');
+    if(!active() || fileHandle !== h) return;
     if(perm === 'granted'){ fileConnected = true; await syncFromFile(); }
+    else fileConnected = false;
   }catch(e){
+    if(!active()) return;
     fileConnected = false;
-    if(fileHandle) toast('数据文件暂不可用：' + (e.message || e), 'error');
+    fileError = e.message || String(e);
+    toast('数据文件暂不可用：' + fileError, 'error');
+  }finally{
+    if(active()){
+      fileRestoring = null;
+      updateDataStatus();
+      refreshFileBanner();
+    }
   }
 }
 async function bindNewFile(){
@@ -782,6 +947,7 @@ async function bindNewFile(){
       suggestedName:'工记_' + currentAccount().name + '.json',
       types:[{ description:'工记数据文件', accept:{ 'application/json':['.json'] } }]
     });
+    fileRestoring = null;
     if(fileConnected) await writeToFileNow();
     clearTimeout(fwTimer);
     await idbSet('fileHandle:' + currentUser, handle);
@@ -801,14 +967,15 @@ async function bindExistingFile(){
     const [handle] = await window.showOpenFilePicker({
       types:[{ description:'工记数据文件', accept:{ 'application/json':['.json'] } }]
     });
-    if(await handle.queryPermission({ mode:'readwrite' }) !== 'granted' &&
-      await handle.requestPermission({ mode:'readwrite' }) !== 'granted'){
+    if(await withTimeout(handle.queryPermission({ mode:'readwrite' }), 4000, '文件权限检查') !== 'granted' &&
+      await withTimeout(handle.requestPermission({ mode:'readwrite' }), 60000, '文件授权') !== 'granted'){
       throw new Error('未获得文件读写权限，可改用导入个人 JSON 恢复数据');
     }
     const data = await readFromFile(handle);
     if(!data || !Object.keys(data.accounts).length) throw new Error('文件中没有可恢复的账号，请选择已有的数据 JSON');
     if(currentUser && !data.accounts[currentUser]) throw new Error('文件中没有当前账号，请退出登录后从登录页导入');
     if(!currentUser){
+      for(const user of Object.keys(data.accounts)) checkIdentity(user,data.accounts[user]);
       for(const user of Object.keys(data.accounts)){
         mergeAccountData(data, user);
         await idbSet('fileHandle:' + user, handle);
@@ -819,6 +986,7 @@ async function bindExistingFile(){
       toast('账号和数据已恢复，请使用原账号密码登录', 'success');
       return;
     }
+    fileRestoring = null;
     if(fileConnected) await writeToFileNow();
     clearTimeout(fwTimer);
     mergeAccountData(data, currentUser);
@@ -836,10 +1004,13 @@ async function bindExistingFile(){
   }
 }
 async function unbindFile(){
+  fileRestoring = null;
   if(fileOwner) await idbSet('fileHandle:' + fileOwner, null);
   clearTimeout(fwTimer);
   await fileTask;
   fileHandle = null; fileOwner = null; fileConnected = false; fileLegacy = false;
+  fileError = '';
+  refreshFileBanner();
   toast('已断开 JSON 文件绑定；后续修改只保存在浏览器本地', 'info');
   updateDataStatus();
   if(view === 'settings') renderSettings();
@@ -847,7 +1018,7 @@ async function unbindFile(){
 async function reconnectFile(){
   if(!fileHandle) return;
   try{
-    const p = await fileHandle.requestPermission({ mode:'readwrite' });
+    const p = await withTimeout(fileHandle.requestPermission({ mode:'readwrite' }), 60000, '文件授权');
     if(p === 'granted'){
       fileConnected = true;
       if(!await syncFromFile()) return;
@@ -864,15 +1035,17 @@ async function reconnectFile(){
 }
 
 /* 提交：内存 → 浏览器 → 数据文件 */
-function persistUserState(){
+function persistUserState(replace = false){
   blob.savedAt = Date.now();
   if(currentUser) userSettings().savedAt = blob.savedAt;
-  saveLS();
+  if(!saveLS(replace)) return false;
   scheduleFileWrite();
+  return true;
 }
-function commit(){
-  persistUserState();
+function commit(replace = false){
+  if(!persistUserState(replace)) return false;
   refreshApp();
+  return true;
 }
 
 /* ========== 导入 / 导出 ========== */
@@ -901,6 +1074,7 @@ function stableImportedRecordId(owner, index, record){
 }
 function normalizeImportData(input){
   let data = input;
+  if(data?.type === 'work-link') throw new Error('这是联动文件，请在设置的应用联动中绑定');
   if(data && typeof data === 'object' && !Array.isArray(data) && !data.accounts){
     for(const k of ['blob','data','backup']){
       if(data[k] && typeof data[k] === 'object' && data[k].accounts){ data = data[k]; break; }
@@ -918,6 +1092,10 @@ function normalizeImportData(input){
   Object.entries(copy.accounts || {}).forEach(([rawKey, account]) => {
     const key = String(rawKey).trim().toLowerCase();
     if(!key) return;
+    if(Object.hasOwn(Object.prototype,key) || !account || typeof account !== 'object' || Array.isArray(account)) throw new Error('账号格式无效');
+    if(account.userId && (typeof account.userId !== 'string' || account.authVersion !== 2 || !account.authRevision ||
+      Object.values(accounts).some(a => a.userId === account.userId))) throw new Error('账号 ID 无效或重复');
+    if(Object.values(accounts).some(a => a.name && String(a.name).toLowerCase() === String(account.name || key).toLowerCase())) throw new Error('用户名重复');
     accountKeyMap[rawKey] = key;
     if(!accounts[key]) accounts[key] = account;
   });
@@ -925,6 +1103,7 @@ function normalizeImportData(input){
   Object.entries(copy.records || {}).forEach(([rawKey, list]) => {
     const key = accountKeyMap[rawKey] || String(rawKey).trim().toLowerCase();
     if(!key) return;
+    if(typeof key !== 'string' || Object.hasOwn(Object.prototype,key)) throw new Error('记录归属无效');
     const rows = Array.isArray(list) ? list : (list && typeof list === 'object' ? Object.values(list) : []);
     if(!records[key]) records[key] = [];
     const startIndex = records[key].length;
@@ -941,21 +1120,134 @@ function normalizeImportData(input){
   settings.users = {};
   Object.entries(rawUserSettings).forEach(([rawKey, value]) => {
     const key = String(rawKey).trim().toLowerCase();
-    if(key) settings.users[key] = Object.assign(settings.users[key] || {}, value || {});
+    if(key && !Object.hasOwn(Object.prototype,key)) settings.users[key] = Object.assign(settings.users[key] || {}, value || {});
   });
   if(settings.session && settings.session.user) settings.session.user = String(settings.session.user).trim().toLowerCase();
   if(settings.lastUser) settings.lastUser = String(settings.lastUser).trim().toLowerCase();
   if(copy.owner) copy.owner = String(copy.owner).trim().toLowerCase();
   return migrate(Object.assign({}, copy, { accounts, records, settings }));
 }
+// 跨账号只复制工作字段，不复用旧账号的配置、联动引用或文件句柄。
+function transferFields(row,draft=false){
+  const out = {};
+  for(const field of ['date','project','category','content','status']){
+    out[field] = typeof row[field] === 'string' ? row[field] : '';
+  }
+  if(draft){
+    out.customCategory = typeof row.customCategory === 'string' ? row.customCategory : '';
+    out.rememberCategory = !!row.rememberCategory;
+    out.hours = String(row.hours ?? '');
+  }else{
+    if(!/^\d{4}-\d\d-\d\d$/.test(out.date) || fmtDate(parseDate(out.date)) !== out.date || !out.content.trim()) throw new Error('存在日期或内容无效的工作记录，请检查源文件');
+    out.hours = Number.isFinite(row.hours) ? row.hours : null;
+    out.createdAt = Number.isFinite(row.createdAt) ? row.createdAt : Date.now();
+    out.updatedAt = Date.now();
+    if(row.source === 'workPlan'){
+      out.hours = recordSeconds(row) / 3600;
+      if(Number.isFinite(row.progress)) out.progress = row.progress;
+    }
+  }
+  return out;
+}
+async function previewTransfer(event){
+  const input = event.target, file = input.files[0], owner = currentUser;
+  input.value = '';
+  if(!file) return;
+  try{
+    const data = normalizeImportData(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));
+    if(!input.isConnected || owner !== currentUser) return;
+    const keys = Object.keys(data.accounts);
+    if(!keys.length || data.accounts[owner]) throw new Error('请选择其他账号的个人 JSON。含当前账号的文件请使用个人导入');
+    openModal(`<div class="modal-head"><h3>迁移工作数据</h3></div><div class="modal-body">
+      <label class="field"><span>来源账号 · ${esc(file.name)}</span><select class="input" id="transfer-user">${keys.map((k,i) =>
+        `<option value="${i}">${esc(data.accounts[k].name || k)}</option>`).join('')}</select></label>
+      <p class="modal-text">复制到「${esc(currentAccount().name)}」，保留现有记录。仅选择你有权使用的个人备份。不会绑定源文件或复制账号、AI 设置和联动关系。</p>
+      <div id="transfer-preview" class="modal-text"></div>
+      <label class="check"><input type="checkbox" id="transfer-draft">包括草稿（仅当前草稿为空时）</label>
+      <label class="check"><input type="checkbox" id="transfer-trash">包括回收站（保留原删除时间）</label></div>
+      <div class="modal-foot"><button class="btn ghost" id="transfer-back">取消</button><button class="btn primary" id="transfer-go">备份并迁移</button></div>`);
+    $('#transfer-back').onclick = closeModal;
+    const select = $('#transfer-user');
+    select.onchange = () => {
+      const key = keys[select.selectedIndex], settings = data.settings.users[key] || {};
+      const rows = data.records[key] || [], categories = (settings.categories || []).filter(c => typeof c === 'string' && c.trim());
+      const trash = Object.values(settings.trash || {}).filter(t => t?.record?.id && Number.isFinite(t.time) && t.time > Date.now()-TRASH_TTL);
+      $('#transfer-preview').textContent = `${rows.length} 条记录 · ${categories.length} 个分类 · 回收站 ${trash.length} 条`;
+      $('#transfer-draft').checked = $('#transfer-trash').checked = false;
+      $('#transfer-draft').disabled = !settings.draft || !!userSettings().draft;
+      $('#transfer-trash').disabled = !trash.length;
+      $('#transfer-go').onclick = () => {
+        const includeTrash = $('#transfer-trash').checked, includeDraft = $('#transfer-draft').checked;
+        protectedChange('迁移前',() => {
+          if(owner !== currentUser || !select.isConnected || key !== keys[select.selectedIndex]) return;
+          const target = structuredClone(userSettings()), added = [], ids = new Set(myRecords().map(r => r.id));
+          target.trash ||= {};
+          function copy(row,time){
+            const id = row.source === 'workPlan' || !/^[a-zA-Z0-9_:-]+$/.test(row.id)
+              ? stableImportedRecordId(key,0,{id:row.id}) : row.id;
+            if(ids.has(id) || Object.hasOwn(target.deletedRecords,id) || Object.hasOwn(Object.prototype,id)) return;
+            ids.add(id);
+            const record = {id,...transferFields(row)};
+            if(time){
+              target.trash[id] = {time,record};
+              target.deletedRecords[id] = time;
+            }else added.push(record);
+          }
+          rows.forEach(r => copy(r));
+          if(includeTrash) trash.forEach(t => copy(t.record,t.time));
+          target.categories = [...new Set([...target.categories,...categories])];
+          if(includeDraft && !target.draft && settings.draft){
+            target.draft = transferFields(settings.draft,true);
+            target.draftUpdatedAt = Date.now();
+          }
+          target.updatedAt = Date.now();
+          const before = structuredClone(blob);
+          blob.settings.users[owner] = target;
+          blob.records[owner] = myRecords().concat(added);
+          if(!commit()){ blob = before; return; }
+          closeModal(); renderSettings();
+          toast(`迁移完成：新增 ${added.length} 条工作记录`,'success');
+        });
+      };
+    };
+    select.onchange();
+  }catch(e){ toast('迁移失败：'+e.message,'error'); }
+}
 function mergeBlob(imp){
+  for(const user of Object.keys(imp.accounts)) checkIdentity(user,imp.accounts[user]);
+  const before = structuredClone(blob);
   const result = { addedAccounts:0, addedRecords:0, updatedRecords:0 };
   new Set([...Object.keys(imp.accounts || {}), ...Object.keys(imp.records || {})]).forEach(user => {
     const counts = mergeAccountData(imp, user, true);
     Object.keys(result).forEach(key => { result[key] += counts[key]; });
   });
-  commit();
+  if(!commit()){ blob = before; throw new Error('本机保存失败'); }
   return result;
+}
+// 替换是一次新的编辑，包括登录前恢复、同 ID 的修改以及撤销删除。
+function markReplacement(data, previous, user){
+  const now = Date.now();
+  const settings = data.settings.users[user] ||= {};
+  const deleted = settings.deletedRecords ||= {};
+  const oldDeleted = previous.settings.users[user]?.deletedRecords || {};
+  const oldRecords = new Map((previous.records[user] || []).map(row => [row.id, row]));
+  for(const [id, time] of Object.entries(oldDeleted)){
+    deleted[id] = Math.max(deleted[id] || 0, time);
+  }
+  for(const record of data.records[user] || []){
+    const old = oldRecords.get(record.id);
+    record.updatedAt = Math.max(now, record.updatedAt || record.createdAt || 0,
+      Number(old?.updatedAt || old?.createdAt || 0) + 1, Number(deleted[record.id] || 0) + 1);
+    delete deleted[record.id];
+    if(settings.trash) delete settings.trash[record.id];
+    oldRecords.delete(record.id);
+  }
+  for(const [id, record] of oldRecords){
+    deleted[id] = Math.max(now, deleted[id] || 0, Number(record.updatedAt || record.createdAt || 0) + 1);
+  }
+  settings.updatedAt = settings.draftUpdatedAt = now;
+  settings.draft ??= null;
+  data.accounts[user].updatedAt = now;
 }
 function importChoiceModal(imp){
   const n = Object.keys(imp.accounts || {}).length;
@@ -965,7 +1257,7 @@ function importChoiceModal(imp){
     <div class="modal-body">
       <p class="modal-text">检测到 ${n} 个账号、${totalRecords} 条工作记录。请选择导入方式：</p>
       <p class="modal-text"><strong>合并导入</strong>：保留本机数据，按记录 ID 去重合并；旧记录缺少 ID 时会自动补齐（推荐）。<br><strong>替换导入</strong>：清空本机全部数据，完全使用备份文件内容。</p>
-      <p class="hint">记录按账号归属导入。若导入后当前页面没有显示新记录，请退出并登录备份文件中对应的账号。</p>
+      <p class="hint">已有账号保留本机登录凭据。跨账号复制记录请在设置中选择「迁移工作数据」。</p>
     </div>
     <div class="modal-foot">
       <button class="btn ghost" id="imp-cancel">取消</button>
@@ -988,39 +1280,42 @@ function importChoiceModal(imp){
   $('#imp-replace').onclick = () => {
     confirmModal({
       title:'确认替换全部数据？',
-      body:'当前所有账号与记录将被备份文件覆盖，且无法恢复。',
+      body:'当前所有账号与记录将被备份文件覆盖。操作前将按账号备份工作记录，不备份账号凭据和配置。',
       danger:true, okText:'替换',
-      onOk:() => {
+      onOk:() => protectedChange('替换前', () => {
         try{
           const activeUser = currentUser;
+          const previous = blob;
           const previousSession = blob.settings && blob.settings.session;
-          const previousRecords = activeUser ? (blob.records[activeUser] || []).slice() : [];
-          blob = migrate(JSON.parse(JSON.stringify(imp)));
+          const replacement = migrate(structuredClone(imp));
+          for(const user of Object.keys(replacement.accounts)){
+            checkIdentity(user,replacement.accounts[user]);
+            if(previous.accounts[user]) replacement.accounts[user] = structuredClone(previous.accounts[user]);
+            markReplacement(replacement, previous, user);
+          }
+          blob = replacement;
           const targetUser = (activeUser && blob.accounts[activeUser]) ? activeUser : null;
           currentUser = targetUser;
           if(targetUser){
             blob.settings.lastUser = targetUser;
             blob.settings.session = previousSession && previousSession.user === targetUser ? previousSession : null;
-            const retained = new Set((blob.records[targetUser] || []).map(record => record.id));
-            previousRecords.forEach(record => {
-              if(!retained.has(record.id)){
-                userSettings().deletedRecords[record.id] = Math.max(Date.now(), (record.updatedAt || record.createdAt || 0) + 1);
-              }
-            });
-            touchSettings();
-            userSettings().draftUpdatedAt = Date.now();
-            currentAccount().updatedAt = Date.now();
           }else{
             blob.settings.session = null;
+          }
+          if(!persistUserState(true)){
+            blob = previous;
+            currentUser = activeUser;
+            return;
+          }
+          if(!targetUser){
             clearTimeout(fwTimer);
             fileHandle = null; fileOwner = null; fileConnected = false; fileLegacy = false;
           }
           applyTheme();
-          commit();
           if(currentUser) enterApp(); else showAuth();
           toast('已替换为备份数据', 'success');
         }catch(err){ toast('替换导入失败：' + (err.message || err), 'error'); }
-      }
+      }, true)
     });
   };
 }
@@ -1060,10 +1355,10 @@ function updateThemeBtn(){
 }
 
 /* ========== 账号与密码 ========== */
-async function hashPassword(password, salt){
+async function hashPassword(password, salt, fallback = false){
   const s = salt + '::' + password;
   try{
-    if(window.crypto && crypto.subtle && crypto.subtle.digest){
+    if(!fallback && window.crypto && crypto.subtle && crypto.subtle.digest){
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
       return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
     }
@@ -1084,49 +1379,197 @@ function currentSettings(){
 }
 function myRecords(){ return blob.records[currentUser] || (blob.records[currentUser] = []); }
 
+// 旧存储键保持不变，文件句柄、历史版本和草稿继续沿用。登录名仅用于查找。
+function accountKey(name){
+  return Object.keys(blob.accounts).find(k => String(blob.accounts[k].name || k).toLowerCase() === name.trim().toLowerCase());
+}
+function validName(name){
+  return /^[\u4e00-\u9fa5a-zA-Z0-9_]{2,20}$/.test(name) && !Object.hasOwn(Object.prototype,name.toLowerCase());
+}
+function randomHex(){
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)),v => v.toString(16).padStart(2,'0')).join('');
+}
+async function deriveSecret(secret,salt){
+  if(!crypto.subtle) throw new Error('此环境不支持安全密码存储，请用新版浏览器直接打开本地页面或使用 HTTPS');
+  const encode = text => new TextEncoder().encode(text);
+  const key = await crypto.subtle.importKey('raw',encode(secret),'PBKDF2',false,['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt:encode(salt),iterations:600000,hash:'SHA-256'},key,256);
+  return Array.from(new Uint8Array(bits),v => v.toString(16).padStart(2,'0')).join('');
+}
+const localAuth = {
+  async verify(acc,password){
+    if(!acc.authVersion && !acc.userId){
+      return await hashPassword(password,acc.salt,/^f[0-9a-f]{2,16}$/.test(acc.hash)) === acc.hash;
+    }
+    return acc.authVersion === 2 && await deriveSecret(password,acc.salt) === acc.hash;
+  },
+  async credentials(password){
+    const salt = randomHex();
+    return {authVersion:2,salt,hash:await deriveSecret(password,salt)};
+  },
+  async recovery(){
+    const secret = randomHex().toUpperCase().match(/.{4}/g).join('-');
+    const salt = randomHex();
+    return {secret,recovery:{salt,hash:await deriveSecret(secret,salt)}};
+  }
+};
+let authBusy = false;
+async function authAction(run){
+  if(authBusy) return;
+  authBusy = true;
+  try{ mergeBrowserChanges(); await run(); }
+  catch(e){ toast(e.message,'error'); }
+  finally{ authBusy = false; }
+}
+function saveIdentity(key,acc,changes,reset=false){
+  mergeBrowserChanges();
+  if(blob.accounts[key] !== acc || (reset ? currentUser : currentUser !== key)) throw new Error('账号已变化，请重新操作');
+  const before = structuredClone(blob);
+  const revision = randomHex();
+  blob.accounts[key] = {...acc,...changes,updatedAt:Date.now(),authRevision:revision,
+    previousRevisions:acc.authRevision ? [...(acc.previousRevisions || []),acc.authRevision] : []};
+  if(reset) blob.settings.session = null;
+  else if(blob.settings.session?.user === key) blob.settings.session.revision = revision;
+  if(!persistUserState()){
+    blob = before;
+    blob.accounts[key] = acc;
+    throw new Error('账号更新失败，已保留原账号');
+  }
+  if(!reset){ updateChrome(); if(view === 'settings') renderSettings(); }
+}
+function downloadText(filename,text){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+  a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href),5000);
+}
+function recoveryPanel(secret){
+  return `<strong>请单独保管恢复密钥，仅显示这一次</strong>
+    <code id="recovery-secret" style="user-select:all;overflow-wrap:anywhere">${secret}</code>
+    <div class="btn-row"><button class="btn ghost sm" id="copy-secret">复制密钥</button>
+    <button class="btn ghost sm" id="download-secret">下载密钥</button></div>
+    <p class="hint">忘记密码时需要此密钥和账号数据。不要和个人 JSON 放在一起。</p>`;
+}
+function wireSecret(secret){
+  $('#copy-secret').onclick = async () => {
+    try{ await navigator.clipboard.writeText(secret); toast('密钥已复制','success'); }
+    catch{ toast('请选中密钥手动复制','info'); }
+  };
+  $('#download-secret').onclick = () => downloadText('工记恢复密钥_'+todayStr()+'.txt',secret);
+}
+function showSecret(secret,title){
+  openModal(`<div class="modal-head"><h3>${title}</h3></div><div class="modal-body">${recoveryPanel(secret)}
+    <p class="hint">旧密钥在本机已失效。登录后请确认文件同步成功或重新导出个人 JSON。旧副本不会自动失效。</p></div>
+    <div class="modal-foot"><button class="btn primary" id="secret-done">已妥善保存</button></div>`,false);
+  wireSecret(secret);
+  $('#secret-done').onclick = closeModal;
+}
+function forgotPassword(){
+  openModal(`<div class="modal-head"><h3>重置本机密码</h3></div><div class="modal-body">
+    <label class="field"><span>用户名</span><input class="input" id="reset-user" value="${esc($('#login-user').value)}"></label>
+    <label class="field"><span>恢复密钥</span><input class="input" type="password" autocomplete="off" id="reset-secret"></label>
+    <label class="field"><span>新密码（至少 8 位）</span><input class="input" type="password" autocomplete="new-password" id="reset-pass"></label>
+    <label class="field"><span>确认密码</span><input class="input" type="password" autocomplete="new-password" id="reset-confirm"></label>
+    <p class="hint">换设备请先导入最新个人 JSON。没有恢复密钥的账号不能直接重置。可注册新账号，在设置中迁移自己的旧 JSON 工作数据。</p></div>
+    <div class="modal-foot"><button class="btn ghost" id="reset-back">取消</button><button class="btn primary" id="reset-go">重置并更换密钥</button></div>`);
+  $('#reset-back').onclick = closeModal;
+  $('#reset-go').onclick = () => authAction(async () => {
+    const button = $('#reset-go'), key = accountKey($('#reset-user').value), acc = blob.accounts[key];
+    const secret = $('#reset-secret').value.trim().toUpperCase(), pwd = $('#reset-pass').value;
+    if(pwd.length < 8 || pwd !== $('#reset-confirm').value) throw new Error('密码至少 8 位，且两次输入须一致');
+    if(!acc?.recovery || await deriveSecret(secret,acc.recovery.salt) !== acc.recovery.hash) throw new Error('用户名或恢复密钥不正确，或账号未升级');
+    const [credentials,next] = await Promise.all([localAuth.credentials(pwd),localAuth.recovery()]);
+    if(!button.isConnected) return;
+    saveIdentity(key,acc,{...credentials,recovery:next.recovery},true);
+    $('#login-user').value = acc.name; $('#login-pass').value = '';
+    showSecret(next.secret,'密码已重置，请用新密码登录');
+  });
+}
+function securityModal(){
+  const acc = currentAccount(), key = currentUser, upgrade = !acc.userId;
+  const title = upgrade ? '升级本地账号' : '重新生成恢复密钥';
+  openModal(`<div class="modal-head"><h3>${title}</h3></div><div class="modal-body">
+    <p class="modal-text">${upgrade ? '先在本机备份完整个人数据，再生成永久 ID 和恢复密钥。原密码、记录、配置和绑定保留。' : '原恢复密钥将失效，请单独保存新密钥。'}</p>
+    <label class="field"><span>当前密码</span><input class="input" id="security-pass" type="password" autocomplete="current-password"></label>
+    <p class="hint">忘记密码且没有密钥？请先在设置中导出个人 JSON，再用新账号迁移工作数据。</p></div>
+    <div class="modal-foot"><button class="btn ghost" id="security-later">${upgrade ? '稍后升级' : '取消'}</button>
+    <button class="btn primary" id="security-go">${title}</button></div>`);
+  $('#security-later').onclick = closeModal;
+  $('#security-go').onclick = () => authAction(async () => {
+    const button = $('#security-go'), password = $('#security-pass').value;
+    if(!await localAuth.verify(acc,password)) throw new Error('当前密码不正确');
+    const next = await localAuth.recovery();
+    const changes = {recovery:next.recovery};
+    if(upgrade){
+      Object.assign(changes,await localAuth.credentials(password),{userId:randomHex(),legacyCreatedAt:acc.createdAt ?? null});
+      if(!button.isConnected || currentUser !== key) return;
+      const backup = JSON.stringify(personalBlob(key)), slot = 'upgrade:'+changes.userId;
+      await idbSet(slot,backup,true);
+      try{
+        const stored = await idbGet(slot);
+        if(!button.isConnected) return;
+        mergeBrowserChanges();
+        if(stored !== backup || backup !== JSON.stringify(personalBlob(key))) throw new Error('备份校验失败或数据已变更，请重试');
+        saveIdentity(key,acc,changes);
+      }finally{
+        if(blob.accounts[key]?.userId !== changes.userId) await idbDel(slot);
+      }
+    }else{
+      if(!button.isConnected) return;
+      saveIdentity(key,acc,changes);
+    }
+    showSecret(next.secret,upgrade ? '升级成功，原密码不变' : '恢复密钥已更新');
+  });
+}
 async function doLogin(){
   const name = $('#login-user').value.trim();
   const pwd = $('#login-pass').value;
-  const key = name.toLowerCase();
+  const key = accountKey(name);
   const acc = blob.accounts[key];
-  if(!acc){ toast('账号不存在，请先注册', 'error'); return; }
-  const hash = await hashPassword(pwd, acc.salt);
-  if(hash !== acc.hash){ toast('密码错误', 'error'); $('#auth-card').classList.remove('shake'); void $('#auth-card').offsetWidth; $('#auth-card').classList.add('shake'); return; }
+  if(!key || !acc){ toast('账号不存在，请先注册', 'error'); return; }
+  if(!await localAuth.verify(acc,pwd)){ toast('密码错误', 'error'); $('#auth-card').classList.remove('shake'); void $('#auth-card').offsetWidth; $('#auth-card').classList.add('shake'); return; }
+  mergeBrowserChanges();
+  if(blob.accounts[key] !== acc) throw new Error('账号已更新，请重新登录');
+  $('#login-pass').value = '';
   await loginAs(key, $('#login-remember').checked);
 }
 async function doRegister(){
   const name = $('#reg-user').value.trim();
   const display = $('#reg-display').value.trim() || name;
   const pwd = $('#reg-pass').value, pwd2 = $('#reg-pass2').value;
-  if(!/^[\u4e00-\u9fa5a-zA-Z0-9_]{2,20}$/.test(name)){ toast('用户名需为 2-20 位字母、数字、中文或下划线', 'error'); return; }
-  if(pwd.length < 4){ toast('密码至少 4 位', 'error'); return; }
+  if(!validName(name)){ toast('用户名需为 2-20 位字母、数字、中文或下划线', 'error'); return; }
+  if(pwd.length < 8){ toast('密码至少 8 位', 'error'); return; }
   if(pwd !== pwd2){ toast('两次输入的密码不一致', 'error'); return; }
   const key = name.toLowerCase();
-  if(blob.accounts[key]){ toast('该用户名已被注册', 'error'); return; }
-  const salt = uid().replace(/-/g,'');
-  const hash = await hashPassword(pwd, salt);
-  blob.accounts[key] = { name, salt, hash, displayName:display, createdAt:Date.now() };
+  const [credentials,next] = await Promise.all([localAuth.credentials(pwd),localAuth.recovery()]);
+  mergeBrowserChanges();
+  if(blob.accounts[key] || accountKey(name)){ toast('该用户名已注册或保留', 'error'); return; }
+  const before = structuredClone(blob);
+  blob.accounts[key] = { name,...credentials,userId:randomHex(),authRevision:randomHex(),recovery:next.recovery,displayName:display,createdAt:Date.now() };
   blob.records[key] = [];
   blob.settings.users[key] = { ai:{ enabled:false, baseUrl:'', apiKey:'', model:'' } };
-  await loginAs(key, true);
-  welcomeModal();
+  if(!saveLS()){ blob = before; return; }
+  $('#register-form').reset();
+  await loginAs(key, true, false);
+  welcomeModal(next.secret);
 }
-async function loginAs(key, remember){
+async function loginAs(key, remember, restoreBinding = true){
   if(fileConnected) await writeToFileNow();
   clearTimeout(fwTimer);
   await fileTask;
   fileHandle = null; fileOwner = null; fileConnected = false; fileLegacy = false;
   currentUser = key;
   dailyFilter = { range:'today', project:'', category:'', q:'' };
-  weekAI = null; monthAI = null; backupBannerDismissed = false;
-  await restoreFileHandle(key);
-  blob.settings.session = remember ? { user:key, expires:Date.now() + 30 * 864e5 } : null;
+  weekAI = null; monthAI = null; backupBannerDismissed = !restoreBinding;
+  blob.settings.session = remember ? { user:key, revision:currentAccount().authRevision, expires:Date.now() + 30 * 864e5 } : null;
   blob.settings.lastUser = key;
   commit();
   applyTheme();
-  enterApp();
+  enterApp(restoreBinding);
 }
 async function logout(){
+  fileRestoring = null;
+  stopPlanLink();
   if(currentUser && view === 'daily') saveDailyDraft();
   clearTimeout(fwTimer);
   if(fileConnected) await writeToFileNow();
@@ -1140,29 +1583,37 @@ async function logout(){
   toast('已退出登录', 'info');
 }
 function showAuth(){
+  stopPlanLink();
+  versionState = null;
   $('#app-shell').classList.add('hidden');
   $('#auth-screen').classList.remove('hidden');
   const hasAccounts = Object.keys(blob.accounts).length > 0;
   switchAuthTab(hasAccounts ? 'login' : 'register');
-  if(hasAccounts && blob.settings.lastUser) $('#login-user').value = blob.settings.lastUser;
   $('#login-pass').value = '';
+  $('#register-form').reset();
   $('#auth-data-status').textContent = '已有数据文件可直接导入，再用原账号密码登录。未绑定 JSON 的账号只保存在此浏览器。';
 }
 function switchAuthTab(tab){
   $$('#auth-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   $('#login-form').classList.toggle('hidden', tab !== 'login');
   $('#register-form').classList.toggle('hidden', tab !== 'register');
-  if(tab === 'login' && blob.settings.lastUser) $('#login-user').value = blob.settings.lastUser;
+  if(tab === 'login' && blob.settings.lastUser) $('#login-user').value = blob.accounts[blob.settings.lastUser]?.name || blob.settings.lastUser;
 }
-function enterApp(){
+function enterApp(restoreBinding = false){
+  lastFileSyncAt = dirtyRevision = syncedRevision = 0;
+  fileError = '';
+  if(restoreBinding) restoreFileHandle();
+  if(fileConnected) scheduleFileWrite();
   $('#auth-screen').classList.add('hidden');
   $('#app-shell').classList.remove('hidden');
   view = 'daily';
   updateThemeBtn();
   renderView();
   updateChrome();
-  if(fileHandle && !fileConnected) showReconnectBanner();
-  else maybeBackupBanner();
+  restorePlanLink();
+  startVersions();
+  refreshFileBanner();
+  if(!currentAccount().userId) securityModal();
 }
 
 /* ========== 通用 UI ========== */
@@ -1203,15 +1654,22 @@ function showReconnectBanner(){
   banner(`<span>${icon('link', 16)}</span><span class="grow">数据文件连接待恢复，重新授权后可继续自动保存</span><button class="btn primary sm" id="bn-reconnect">重新连接</button>`, 'warn');
   $('#bn-reconnect').onclick = reconnectFile;
 }
-function maybeBackupBanner(){
-  if(backupBannerDismissed || fileHandle) return;
+function refreshFileBanner(){
+  clearBanner();
+  if(fileRestoring || fileConnected || !currentUser) return;
+  if(fileHandle) return showReconnectBanner();
+  if(backupBannerDismissed || fileError) return;
   if(Date.now() - (currentSettings().lastExportAt || 0) < 7 * 864e5) return;
   banner(`
     <span class="grow">当前账号仅保存在此浏览器，尚未绑定 JSON 文件。</span>
-    <button class="btn primary sm" id="bn-bind">绑定数据文件</button>
+    ${fsSupported ? `<button class="btn primary sm" id="bn-bind">绑定已有 JSON</button>
+    <button class="btn ghost sm" id="bn-new">新建 JSON</button>` : ''}
     <button class="btn ghost sm" id="bn-export">导出备份</button>
     <button class="icon-btn" id="bn-close" title="本次不再提示">${icon('x', 15)}</button>`, 'warn');
-  $('#bn-bind').onclick = bindNewFile;
+  if(fsSupported){
+    $('#bn-bind').onclick = bindExistingFile;
+    $('#bn-new').onclick = bindNewFile;
+  }
   $('#bn-export').onclick = exportBackup;
   $('#bn-close').onclick = () => { backupBannerDismissed = true; clearBanner(); };
 }
@@ -1336,12 +1794,13 @@ function currentMonth(){
   return [new Date(monthY, monthM - 1, 1), new Date(monthY, monthM, 0)];
 }
 function entryCard(e){
-  return `<article class="entry" data-id="${e.id}">
+  return `<article class="entry" data-id="${esc(e.id)}">
     <div class="entry-meta">
       <span class="chip project" style="--ph:${hue(e.project || '未分类')}">${esc(e.project || '未分类')}</span>
       <span class="chip">${esc(e.category || '其他')}</span>
       <span class="pill ${e.status === '已完成' ? 'ok' : 'doing'}">${esc(e.status || '已完成')}</span>
-      ${e.hours ? `<span class="chip hours">${icon('clock', 12)}${e.hours}h</span>` : ''}
+      ${e.source === 'workPlan' ? `<span class="chip">${icon('link', 12)}工作计划 · ${esc(e.progress)}%</span>` : ''}
+      ${recordSeconds(e) ? `<span class="chip hours">${icon('clock', 12)}${e.hours ? esc(e.hours) + 'h' : recordSeconds(e) + ' 秒'}</span>` : ''}
       <span class="entry-actions">
         <button class="icon-btn" data-act="edit" title="编辑">${icon('edit', 15)}</button>
         <button class="icon-btn danger" data-act="del" title="删除">${icon('trash', 15)}</button>
@@ -1355,7 +1814,7 @@ function buildDaily(){
   const names = projectsOf(recs);
   $('#view-root').innerHTML = `
     <div class="view-head"><div><h1>工作记录</h1><p class="sub">${dateLine(new Date())}</p></div></div>
-    <section class="card">
+    <section class="card" id="daily-form">
       <div class="form-grid">
         <label class="field"><span>日期</span><input type="date" id="f-date" value="${todayStr()}"></label>
         <label class="field"><span>项目 / 模块</span><input id="f-project" list="project-list" placeholder="如：XX平台驱动开发"><datalist id="project-list">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
@@ -1466,6 +1925,8 @@ function dailyDraftKey(){
 function saveDailyDraft(){
   const content = $('#f-content');
   if(!content || !currentUser) return;
+  try{ mergeBrowserChanges(); }
+  catch(e){ toast(e.message, 'error'); return; }
   const draft = {
     date: $('#f-date')?.value || todayStr(),
     project: $('#f-project')?.value || '',
@@ -1492,9 +1953,9 @@ function restoreDailyDraft(){
   try{
     const settings = userSettings();
     const raw = localStorage.getItem(dailyDraftKey());
-    const d = Object.prototype.hasOwnProperty.call(settings, 'draft') ? settings.draft : (raw && JSON.parse(raw));
-    if(!d) return;
-    if(!settings.draftUpdatedAt){ settings.draft = d; settings.draftUpdatedAt = Date.now(); }
+    const saved = Object.prototype.hasOwnProperty.call(settings, 'draft') ? settings.draft : (raw && JSON.parse(raw));
+    if(saved && !settings.draftUpdatedAt){ settings.draft = saved; settings.draftUpdatedAt = Date.now(); }
+    const d = saved || {};
     if($('#f-date')) $('#f-date').value = d.date || todayStr();
     if($('#f-project')) $('#f-project').value = d.project || '';
     if($('#f-category')) $('#f-category').innerHTML = categoryOptions(d.category || CATEGORIES[0]);
@@ -1504,14 +1965,52 @@ function restoreDailyDraft(){
     if($('#f-hours')) $('#f-hours').value = d.hours || '';
     if($('#f-content')) $('#f-content').value = d.content || '';
     const status = $('#f-status');
-    if(status && d.status){
-      $$('button', status).forEach(b => b.classList.toggle('active', b.dataset.v === d.status));
+    if(status){
+      $$('button', status).forEach(b => b.classList.toggle('active', b.dataset.v === (d.status || '已完成')));
     }
   }catch(e){}
 }
 function clearDailyDraft(){
-  try{ localStorage.removeItem(dailyDraftKey()); }catch(e){}
   if(currentUser){ userSettings().draft = null; userSettings().draftUpdatedAt = Date.now(); }
+}
+
+function saveRecord(prefix, entry, original = null){
+  try{ mergeBrowserChanges(); }
+  catch(e){ toast(e.message, 'error'); return false; }
+  const target = original && myRecords().find(row => row.id === original.id);
+  if(original && !target){
+    toast('这条记录已在其他页面或设备删除，请复制编辑内容后另行新建', 'error');
+    return false;
+  }
+  const before = structuredClone(blob);
+  rememberCategory(prefix, entry.category);
+  if(target){
+    if(target.source === 'workPlan'){
+      if(target.updatedAt !== original.updatedAt){
+        blob = before;
+        toast('计划记录已更新，请保留编辑内容并重新打开记录', 'error');
+        return false;
+      }
+      target.manualFields = [...new Set([...(target.manualFields || []),
+        ...Object.keys(entry).filter(key => key !== 'updatedAt' && entry[key] !== target[key])])];
+      if(target.planValues){
+        target.manualFields = target.manualFields.filter(key => target.planValues[key] !== entry[key]);
+      }
+    }
+    entry.updatedAt = Math.max(entry.updatedAt, Number(target.updatedAt || 0) + 1);
+    Object.assign(target, entry);
+  }else{
+    myRecords().push(entry);
+  }
+  if(prefix === 'f') clearDailyDraft();
+  if(!commit()){
+    blob = before;
+    return false;
+  }
+  if(prefix === 'f'){
+    try{ localStorage.removeItem(dailyDraftKey()); }catch(e){}
+  }
+  return true;
 }
 
 function addEntry(){
@@ -1527,10 +2026,7 @@ function addEntry(){
     hours:isFinite(h) && h > 0 ? Math.round(h * 10) / 10 : null,
     createdAt:Date.now(), updatedAt:Date.now()
   };
-  rememberCategory('f', entry.category);
-  myRecords().push(entry);
-  clearDailyDraft();
-  commit();
+  if(!saveRecord('f', entry)) return;
   $('#f-content').value = '';
   autoGrow($('#f-content'));
   $('#f-hours').value = '';
@@ -1581,36 +2077,131 @@ function openEntryModal(rec){
       hours:isFinite(h) && h > 0 ? Math.round(h * 10) / 10 : null,
       updatedAt:Date.now()
     };
-    rememberCategory('m', patch.category);
-    if(rec){
-      Object.assign(myRecords().find(x => x.id === rec.id), patch);
-      toast('已更新', 'success');
-    }else{
-      myRecords().push(Object.assign({ id:uid(), createdAt:Date.now() }, patch));
-      toast('记录已保存', 'success');
-    }
+    if(!rec) Object.assign(patch, { id:uid(), createdAt:Date.now() });
+    if(!saveRecord('m', patch, rec)) return;
+    toast(rec ? '已更新' : '记录已保存', 'success');
     closeModal();
-    commit();
   };
   $('#m-content').addEventListener('keydown', e => { if(e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#m-save').click(); });
   $('#m-content').addEventListener('input', () => autoGrow($('#m-content')));
   autoGrow($('#m-content'));
   $('#m-content').focus();
 }
+const TRASH_TTL = 30 * 864e5;
+function trashItems(){
+  const bin = userSettings().trash || {};
+  return Object.values(bin).filter(item => item?.record && item.time > Date.now() - TRASH_TTL)
+    .sort((a,b) => b.time - a.time);
+}
+function updateTrash(action, ids, expected){
+  try{ mergeBrowserChanges(); }catch(e){ toast(e.message, 'error'); return false; }
+  if(expected && ids.some(id => userSettings().trash?.[id]?.time !== expected.get(id) || expected.get(id) <= Date.now() - TRASH_TTL)){
+    refreshApp();
+    toast('记录已变化或过期，请重新选择','info');
+    return false;
+  }
+  const before = structuredClone(blob);
+  const settings = userSettings(), bin = settings.trash ||= {}, deleted = settings.deletedRecords;
+  const selected = new Set(ids);
+  if(action === 'remove'){
+    blob.records[currentUser] = myRecords().filter(record => {
+      if(!selected.has(record.id)) return true;
+      const time = Math.max(Date.now(), Number(record.updatedAt || record.createdAt || 0) + 1, (deleted[record.id] || 0) + 1);
+      deleted[record.id] = time;
+      bin[record.id] = {time, record};
+      return false;
+    });
+  }else{
+    const active = new Set(myRecords().map(row => row.id));
+    for(const {record,time} of trashItems()){
+      const id = record.id;
+      if(!selected.has(id) || deleted[id] !== time) continue;
+      if(action === 'restore' && !active.has(id)){
+        myRecords().push({...record, updatedAt:Math.max(Date.now(), time + 1)});
+      }else if(action === 'purge'){
+        deleted[id] = Math.max(Date.now(), time + 1);
+      }
+      delete bin[id];
+    }
+  }
+  if(!commit()){ blob = before; return false; }
+  return true;
+}
+function renderTrash(){
+  $('#view-root').innerHTML = `
+    <div class="view-head"><div><h1>回收站</h1><p class="sub" id="trash-summary"></p></div></div>
+    <div class="filter-fields" id="trash-filters">
+      <label class="search-box">${icon('search')}<input type="search" id="trash-query" aria-label="搜索已删除记录" placeholder="搜索项目或工作内容"></label>
+      <select id="trash-source" aria-label="记录来源"><option value="">全部来源</option><option value="manual">手动记录</option><option value="workPlan">工作计划</option></select>
+    </div>
+    <div id="trash-results"></div>`;
+  $('#trash-query').oninput = () => renderTrashResults();
+  $('#trash-source').onchange = () => renderTrashResults();
+  renderTrashResults();
+}
+function renderTrashResults(preserve = false){
+  const root = $('#trash-results');
+  const selected = new Map(preserve ? $$('[data-trash]:checked',root).map(box => [box.value,Number(box.dataset.trash)]) : []);
+  const all = trashItems(), query = $('#trash-query').value.trim().toLowerCase(), source = $('#trash-source').value;
+  const items = all.filter(({record:r}) => (!source || (r.source === 'workPlan' ? 'workPlan' : 'manual') === source)
+    && (!query || `${r.project || ''} ${r.content}`.toLowerCase().includes(query)));
+  $('#trash-summary').textContent = `共 ${all.length} 条 · 删除后保留 30 天`;
+  $('#trash-filters').classList.toggle('hidden', !all.length);
+  if(!items.length){
+    root.innerHTML = all.length ? emptyState('没有匹配的记录','请更换关键词或来源') : emptyState('回收站为空','暂无可恢复的工作记录');
+    return;
+  }
+  const times = new Map(items.map(({record,time}) => [record.id,time]));
+  root.innerHTML = `<div class="trash-toolbar">
+    <label class="check"><input type="checkbox" id="trash-all">全选 <span class="muted-sm" id="trash-count" aria-live="polite"></span></label>
+    <div class="btn-row"><button class="btn ghost sm" id="trash-restore">${icon('undo')}恢复所选</button>
+    <button class="btn danger-ghost sm" id="trash-purge">${icon('trash')}彻底删除</button></div></div>
+    <div id="trash-items">${items.map(({record:r,time},i) => {
+      const days = Math.ceil((time + TRASH_TTL - Date.now()) / 864e5);
+      return `<article class="entry trash-row">
+        <label class="check"><input type="checkbox" value="${esc(r.id)}" data-trash="${time}" aria-label="选择第 ${i+1} 条记录" ${selected.get(r.id) === time ? 'checked' : ''}></label>
+        <div><div class="entry-meta">
+          <strong>${esc(r.date)}</strong><span class="chip project" style="--ph:${hue(r.project || '未分类')}">${esc(r.project || '未分类')}</span>
+          <span class="chip">${r.source === 'workPlan' ? '工作计划' : '手动记录'}</span>
+          <div class="entry-actions">
+            <button class="icon-btn" data-restore="${i}" title="恢复记录" aria-label="恢复记录">${icon('undo',17)}</button>
+            <button class="icon-btn danger" data-purge="${i}" title="彻底删除" aria-label="彻底删除">${icon('trash',17)}</button>
+          </div></div>
+          <p class="entry-text">${esc(r.content)}</p>
+          <span class="muted-sm">${esc(new Date(time).toLocaleString())} 删除 · <span class="${days <= 3 ? 'expiring' : ''}">${days} 天后清除</span></span>
+        </div></article>`;
+    }).join('')}</div>`;
+  const boxes = $$('[data-trash]',root), selectAll = $('#trash-all');
+  const checkedIds = () => boxes.filter(box => box.checked).map(box => box.value);
+  function updateSelection(){
+    const count = checkedIds().length;
+    selectAll.checked = count === boxes.length;
+    selectAll.indeterminate = count > 0 && count < boxes.length;
+    $('#trash-count').textContent = `已选 ${count} / ${boxes.length}`;
+    $('#trash-restore').disabled = $('#trash-purge').disabled = !count;
+  }
+  selectAll.onchange = () => { boxes.forEach(box => box.checked = selectAll.checked); updateSelection(); };
+  boxes.forEach(box => box.onchange = updateSelection);
+  updateSelection();
+  function act(action, ids){
+    const run = () => {
+      if(updateTrash(action,ids,times)) toast(`已${action === 'restore' ? '恢复' : '彻底删除'} ${ids.length} 条记录`,'success');
+    };
+    if(action === 'restore') run();
+    else confirmModal({title:`彻底删除 ${ids.length} 条记录？`,body:'将无法从回收站恢复。已生成的历史备份不受影响。',danger:true,okText:'彻底删除',onOk:run});
+  }
+  for(const action of ['restore','purge']){
+    $('#trash-' + action).onclick = () => act(action,checkedIds());
+    $$(`[data-${action}]`,root).forEach(btn => btn.onclick = () => act(action,[items[btn.dataset[action]].record.id]));
+  }
+}
 function confirmDeleteEntry(rec){
   confirmModal({
     title:'删除这条记录？',
     body:`<span class="muted-sm">${esc(shortDate(rec.date))} · ${esc(rec.project || '未分类')}</span><br>${esc(condense(rec.content, 80))}`,
-    danger:true, okText:'删除',
+    danger:true, okText:'移到回收站',
     onOk:() => {
-      const arr = myRecords();
-      const i = arr.findIndex(x => x.id === rec.id);
-      if(i > -1){
-        userSettings().deletedRecords[rec.id] = Math.max(Date.now(), (rec.updatedAt || rec.createdAt || 0) + 1);
-        arr.splice(i, 1);
-      }
-      commit();
-      toast('记录已删除', 'info');
+      if(updateTrash('remove', [rec.id])) toast('已移到回收站，保留 30 天', 'info');
     }
   });
 }
@@ -1622,11 +2213,11 @@ function projStats(entries){
     const p = e.project || '未分类';
     if(!m.has(p)) m.set(p, { project:p, count:0, hours:0, items:[] });
     const s = m.get(p);
-    s.count++; s.hours += Number(e.hours) || 0; s.items.push(e);
+    s.count++; s.items.push(e);
   });
   const arr = Array.from(m.values());
   arr.forEach(s => {
-    s.hours = Math.round(s.hours * 10) / 10;
+    s.hours = sumHours(s.items);
     s.items.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.createdAt || 0) - (b.createdAt || 0));
   });
   arr.sort((a, b) => b.count - a.count);
@@ -2127,29 +2718,667 @@ function lastExportText(){
   const t = currentUser ? currentSettings().lastExportAt : 0;
   return t ? '上次导出：' + fmtDate(new Date(t)) : '尚未导出过备份';
 }
+function diskStatus(){
+  if(browserError) return ['failed','浏览器保存失败：' + browserError,'red'];
+  if(fileRestoring && !fileError) return ['writing','正在恢复数据文件连接…','blue'];
+  if(fileError && !fileHandle) return ['failed','读取文件绑定失败：' + fileError,'red'];
+  if(!fileHandle) return ['local','仅保存在此浏览器，尚未创建或绑定 JSON 文件','amber'];
+  if(fileError) return ['failed','文件保存失败：' + fileError,'red'];
+  if(!fileConnected) return ['pending','数据文件待重新授权','amber'];
+  if(writingFile) return ['writing','正在同步','blue'];
+  if(dirtyRevision !== syncedRevision || !lastFileSyncAt) return ['pending','浏览器已保存，等待写入文件','amber'];
+  return ['saved','已保存 · ' + new Date(lastFileSyncAt).toLocaleTimeString(),'green'];
+}
 function dsStatusHtml(){
   if(!fsSupported) return '<span class="ds-dot amber"></span>浏览器存储模式（当前浏览器不支持数据文件绑定，建议使用 Edge 或 Chrome）';
-  if(fileHandle && fileConnected) return `<span class="ds-dot green"></span>${fileLegacy ? '旧版多账号文件 · ' : ''}已绑定「${esc(fileHandle.name)}」${lastFileSyncAt ? ' · 最近同步 ' + new Date(lastFileSyncAt).toLocaleTimeString() : ''}`;
-  if(fileHandle) return `<span class="ds-dot amber"></span>数据文件待重新授权 <button class="link" id="ds-reconnect">点击重新连接</button>`;
-  return '<span class="ds-dot amber"></span>仅保存在此浏览器，尚未创建或绑定 JSON 文件';
+  const [,label,color] = diskStatus();
+  return `<span class="ds-dot ${color}"></span>${fileHandle ? (fileLegacy ? '旧版多账号文件 · ' : '') + '已绑定「' + esc(fileHandle.name) + '」 · ' : ''}${esc(label)}
+    ${fileHandle && !fileConnected && !fileRestoring ? '<button class="link" id="ds-reconnect">点击重新连接</button>' : ''}`;
 }
 function updateDataStatus(){
   const location = $('#storage-location');
-  if(location) location.textContent = fileHandle
-    ? (fileConnected ? '自动保存到：' : '待重新连接：') + fileHandle.name
-    : '数据位置：此浏览器（未绑定 JSON）';
+  if(location){
+    const [state,label] = diskStatus();
+    location.dataset.state = state;
+    location.textContent = (fileHandle ? fileHandle.name + ' · ' : '') + label;
+  }
   const ds = $('#ds-status');
   if(ds) ds.innerHTML = dsStatusHtml();
+  if(ds && fsSupported) updateFileControls();
   const rc = $('#ds-reconnect');
   if(rc) rc.onclick = reconnectFile;
   const le = $('#last-export');
   if(le) le.textContent = lastExportText();
 }
+/* 记录版本独立于个人 JSON，恢复时不修改账号凭据、联动身份或偏好。 */
+let versionState = null, safetyTask = null;
+function versionKey(user){
+  return `recordVersions:${user}:${blob.accounts[user].createdAt || 0}`;
+}
+function versionCurrent(s){
+  return s === versionState && currentUser === s.user && s.key === versionKey(s.user);
+}
+async function readVersions(key){
+  const db = await idbOpen();
+  try{
+    return await new Promise((resolve,reject) => {
+      const req = db.transaction('kv').objectStore('kv').get(key);
+      req.onsuccess = () => resolve(req.result || {days:30, list:[], auto:true});
+      req.onerror = () => reject(req.error);
+    });
+  }finally{ db.close(); }
+}
+function versionLock(key, run){
+  return navigator.locks ? navigator.locks.request(key, run) : run();
+}
+async function copyVersion(dir, item){
+  if(await dir.queryPermission({mode:'readwrite'}) !== 'granted') throw new Error('备份目录需要重新授权');
+  const name = `工记记录_${item.owner}_${fmtDate(new Date(item.time))}_${item.id}.json`;
+  const handle = await dir.getFileHandle(name, {create:true});
+  if((await handle.getFile()).size) throw new Error('同名文件已存在');
+  const out = await handle.createWritable({mode:'exclusive'});
+  try{
+    await out.write(JSON.stringify(item,null,2));
+    await out.close();
+  }catch(e){ try{ await out.abort(); }catch{} throw e; }
+}
+async function changeVersions(user, reason, patch = {}){
+  const key = versionKey(user), createdAt = blob.accounts[user].createdAt || 0;
+  const item = reason && {type:'gongji-records',version:1,owner:user,createdAt,id:uid(),time:Date.now(),reason,
+    records:structuredClone(blob.records[user] || [])};
+  return versionLock(key, async () => {
+    const info = Object.assign(await readVersions(key),patch);
+    const cutoff = Date.now() - info.days * 864e5;
+    info.list = info.list.filter(v => v.time >= cutoff);
+    const daily = reason === '每日';
+    const add = item && (!daily || (info.auto && !info.list.some(v => v.reason === '每日' && fmtDate(new Date(v.time)) === todayStr())));
+    if(add) info.list.unshift(item);
+    await idbSet(key, info, true);
+    let warning = '';
+    if(add && info.dir && user === currentUser){
+      try{ await withTimeout(copyVersion(info.dir, item), 15000, '目录备份'); }
+      catch(e){ warning = '本机已备份，目录副本失败：' + e.message; }
+    }
+    if(versionState?.key === key){
+      Object.assign(versionState,{info,warning});
+      renderVersions();
+    }
+    return info;
+  });
+}
+function startVersions(){
+  const user = currentUser, key = versionKey(user);
+  versionState = {user,key};
+  const settings = userSettings();
+  let expired = false;
+  for(const [id,item] of Object.entries(settings.trash || {})){
+    if(!item?.record || item.time <= Date.now() - TRASH_TTL){
+      delete settings.trash[id];
+      expired = true;
+    }
+  }
+  if(expired) persistUserState();
+  dailyVersion();
+}
+function dailyVersion(){
+  const s = versionState;
+  if(!s || !versionCurrent(s) || s.checked === todayStr()) return;
+  s.checked = todayStr();
+  changeVersions(s.user,'每日').catch(e => {
+    if(versionCurrent(s)){ s.warning = '本机备份失败：' + e.message; renderVersions(); }
+  });
+}
+function protectedChange(reason, apply, all = false){
+  if(safetyTask) return;
+  const owner = currentUser;
+  safetyTask = (async () => {
+    mergeBrowserChanges();
+    const state = JSON.stringify(blob.records);
+    for(const user of all ? Object.keys(blob.accounts) : [owner]){
+      await changeVersions(user,reason);
+    }
+    mergeBrowserChanges();
+    if(owner !== currentUser || state !== JSON.stringify(blob.records)) throw new Error('备份期间记录发生变化，请重新确认');
+    apply();
+  })().catch(e => toast('操作已取消：' + e.message, 'error')).finally(() => { safetyTask = null; });
+  return safetyTask;
+}
+function restoreVersion(s, item){
+  if(!versionCurrent(s)) return;
+  if(item?.type !== 'gongji-records' || item.version !== 1 || item.owner !== s.user ||
+    item.createdAt !== (currentAccount().createdAt || 0) || !Array.isArray(item.records) ||
+    item.records.some(r => !planText(r?.id) || !/^[a-zA-Z0-9_:-]+$/.test(r.id) || !planText(r.content) ||
+      typeof r.date !== 'string' || fmtDate(parseDate(r.date)) !== r.date ||
+      (r.hours != null && !Number.isFinite(r.hours)) || ['project','category','status'].some(k => r[k] != null && typeof r[k] !== 'string')) ||
+    new Set(item.records.map(r => r.id)).size !== item.records.length){
+    return toast('版本无效或不属于当前账号', 'error');
+  }
+  confirmModal({title:'恢复工作记录？',body:`将当前 ${myRecords().length} 条记录替换为 ${item.records.length} 条。先备份当前版本，不改账号、配置和草稿。`,
+    okText:'备份并恢复',onOk:() => protectedChange('恢复前', () => {
+      if(!versionCurrent(s)) return;
+      const before = structuredClone(blob);
+      const data = personalBlob();
+      data.records[s.user] = structuredClone(item.records);
+      markReplacement(data,blob,s.user);
+      blob.records[s.user] = data.records[s.user];
+      const settings = userSettings();
+      settings.deletedRecords = data.settings.users[s.user].deletedRecords;
+      settings.trash = data.settings.users[s.user].trash || {};
+      if(!commit()){ blob = before; return; }
+      renderVersions();
+      toast('已恢复工作记录', 'success');
+    })});
+}
+function renderVersions(){
+  const panel = $('#versions-panel'), s = versionState;
+  if(!panel || !s || !versionCurrent(s) || view !== 'settings') return;
+  const info = s.info, last = info?.list[0];
+  panel.innerHTML = `<h2 class="card-title">记录备份与历史版本</h2>
+    <div class="data-status" role="status"><span class="ds-dot ${s.warning ? 'red' : last ? 'green' : 'amber'}"></span>
+    ${esc(s.warning || (last ? `最近备份：${new Date(last.time).toLocaleString()} · ${last.records.length} 条` : '暂无记录备份'))}</div>
+    <div class="btn-row"><label class="check"><input type="checkbox" id="backup-auto" ${info?.auto ? 'checked' : ''}>每日自动备份</label>
+      <label class="check">本机版本保留<select id="backup-days" class="input">${[7,15,30].map(n => `<option ${n === (info?.days || 30) ? 'selected' : ''} value="${n}">${n} 天</option>`).join('')}</select></label></div>
+    <div class="btn-row"><button class="btn ghost sm" id="backup-now">${icon('file',14)}立即备份</button>
+      <button class="btn ghost sm" id="backup-history">历史版本 · ${info?.list.length || 0}</button></div>
+    ${window.showDirectoryPicker ? `<div class="btn-row">
+      <button class="btn ghost sm" id="backup-dir">${info?.dir ? '更换目录' : '选择备份目录'}</button>
+      <button class="btn ghost sm" id="backup-open">从文件恢复</button>
+      ${info?.dir ? `<span class="muted-sm">${esc(info.dir.name)}</span><button id="backup-stop" class="link">停止目录备份</button>` : ''}</div>` : ''}
+    <p class="hint">仅备份当前账号的工作记录。目录副本由你保管，不自动删除。</p>`;
+  const run = async (reason, patch) => {
+    if(!versionCurrent(s)) return;
+    try{ await changeVersions(s.user,reason,patch); }
+    catch(e){ s.warning = e.message; renderVersions(); }
+  };
+  $('#backup-auto').onchange = e => run(null,{auto:e.target.checked});
+  $('#backup-days').onchange = e => run(null,{days:Number(e.target.value)});
+  $('#backup-now').onclick = () => run('手动');
+  $('#backup-history').onclick = () => {
+    openModal(`<div class="modal-head"><h3>历史版本</h3></div><div class="modal-body">${info?.list.map((item,i) =>
+      `<div class="history-row">${new Date(item.time).toLocaleString()} · ${esc(item.reason)} · ${item.records.length} 条
+       <button class="link" data-version="${i}">恢复</button></div>`).join('') || '暂无历史版本'}</div>
+      <div class="modal-foot"><button class="btn ghost" id="history-close">关闭</button></div>`);
+    $('#history-close').onclick = closeModal;
+    $$('[data-version]').forEach(btn => btn.onclick = () => restoreVersion(s,info.list[btn.dataset.version]));
+  };
+  if($('#backup-stop')) $('#backup-stop').onclick = () => run(null,{dir:null});
+  if($('#backup-dir')) $('#backup-dir').onclick = async () => {
+    try{ const dir = await window.showDirectoryPicker({mode:'readwrite'}); await run('目录启用',{dir}); }
+    catch(e){ if(e.name !== 'AbortError') toast(e.message,'error'); }
+  };
+  if($('#backup-open')) $('#backup-open').onclick = async () => {
+    try{
+      const [handle] = await window.showOpenFilePicker({types:[{description:'记录版本',accept:{'application/json':['.json']}}]});
+      restoreVersion(s, JSON.parse(await (await handle.getFile()).text()));
+    }catch(e){ if(e.name !== 'AbortError') toast(e.message,'error'); }
+  };
+}
+
+/* 应用联动 v1：只有初始化和认领工记席位时写文件，日常只读。 */
+const planId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
+const planText = value => typeof value === 'string' && !!value.trim();
+async function readPlanLink(handle){
+  if(!/\.json$/i.test(handle.name)) throw new Error('请选择 .json 文件');
+  const file = await withTimeout(handle.getFile(), 10000, '读取联动文件');
+  const text = await withTimeout(file.text(), 10000, '读取联动文件');
+  let data;
+  try{ data = text.trim() ? JSON.parse(text) : {}; }
+  catch{ throw new Error('JSON 格式损坏，未写入文件'); }
+  if(data && typeof data === 'object' && !Array.isArray(data) && !Object.keys(data).length) return { text, data:null };
+  if(data?.type !== 'work-link' || data.version !== 1 || !planId(data.linkId) ||
+    !['gongji','workPlan'].includes(data.createdBy) || !data.accounts?.[data.createdBy] ||
+    !Array.isArray(data.workLogs) || (data.workLogs.length && !data.accounts.workPlan)){
+    throw new Error('不是支持的联动文件，请勿选择个人数据或备份');
+  }
+  for(const key of ['gongji','workPlan']){
+    const a = data.accounts[key];
+    if(a != null && (!planId(a.userId) || !planText(a.username))) throw new Error('联动账号格式错误');
+  }
+  const seen = new Set();
+  for(const row of data.workLogs){
+    if(!planId(row?.id) || seen.has(row.id) || !planId(row.taskId) || !planText(row.content) ||
+      !planText(row.date) || !/^\d{4}-\d{2}-\d{2}$/.test(row.date) || fmtDate(parseDate(row.date)) !== row.date ||
+      !Number.isSafeInteger(row.durationSeconds) || row.durationSeconds < 0 ||
+      !Number.isFinite(row.progress) || row.progress < 0 || row.progress > 100 ||
+      !['completed','in_progress'].includes(row.status) ||
+      (row.project != null && typeof row.project !== 'string') || (row.category != null && typeof row.category !== 'string') ||
+      !Number.isSafeInteger(row.updatedAt) || row.updatedAt <= 0){
+      throw new Error('执行记录格式错误或 ID 重复，已停止同步');
+    }
+    seen.add(row.id);
+  }
+  return { text, data };
+}
+// 文件协议与工记字段在这里转换；同步策略不依赖计划端的展示格式。
+function planFields(log){
+  return {
+    date:log.date, project:log.project || '', category:log.category || '其他', content:log.content.trim(),
+    hours:Math.round(log.durationSeconds / 360) / 10 || null,
+    status:log.status === 'completed' ? '已完成' : '进行中'
+  };
+}
+const planLabels = {date:'日期',project:'项目',category:'分类',content:'工作内容',hours:'耗时（小时）',status:'状态'};
+function planChanges(data, options){
+  const rows = myRecords();
+  const records = new Map(rows.map(row => [row.id, row]));
+  const deleted = userSettings().deletedRecords;
+  let added = 0, updated = 0, protectedCount = 0;
+  for(const log of data.workLogs){
+    if(!options[log.status]) continue;
+    if((options.from && log.date < options.from) || (options.to && log.date > options.to)) continue;
+    const id = `plan:${data.linkId}:${log.id}`;
+    const old = records.get(id);
+    if((!old && deleted[id]) || (old && old.sourceUpdatedAt >= log.updatedAt)) continue;
+    const planValues = planFields(log);
+    const fields = {...planValues};
+    const manual = (old?.manualFields || []).filter(key => Object.hasOwn(planLabels,key) && old[key] !== fields[key]);
+    const conflicts = manual.filter(key => old.conflicts?.includes(key) || !old.planValues || old.planValues[key] !== fields[key]);
+    if(manual.length) protectedCount++;
+    for(const key of manual) delete fields[key];
+    const now = Date.now();
+    records.set(id, {
+      ...old, ...fields, id, source:'workPlan', sourceLinkId:data.linkId, planValues, manualFields:manual, conflicts,
+      sourceTaskId:log.taskId, sourceLogId:log.id, sourceUpdatedAt:log.updatedAt,
+      durationSeconds:log.durationSeconds, progress:log.progress,
+      createdAt:old?.createdAt || now, updatedAt:Math.max(now, (old?.updatedAt || 0) + 1)
+    });
+    if(old) updated++; else added++;
+  }
+  return {records,added,updated,protectedCount};
+}
+function importPlanLogs(data, options){
+  mergeBrowserChanges();
+  const rows = myRecords();
+  const {records,added,updated,protectedCount} = planChanges(data, options);
+  if(added || updated){
+    blob.records[currentUser] = Array.from(records.values());
+    if(!commit()){
+      blob.records[currentUser] = rows;
+      throw new Error('本机保存失败，请释放存储空间后重试');
+    }
+  }
+  return `新增 ${added} 条，更新 ${updated} 条` + (protectedCount ? `，保留 ${protectedCount} 条人工修改` : '');
+}
+
+function planOverrides(){
+  return myRecords().flatMap(row => (row.manualFields || [])
+    .filter(key => row.source === 'workPlan' && Object.hasOwn(planLabels,key) && Object.hasOwn(row.planValues || {},key))
+    .map(key => ({row,key})));
+}
+function reviewPlanFields(){
+  const list = planOverrides();
+  openModal(`<div class="modal-head"><h3>同步差异 · ${list.length} 项</h3></div>
+    <div class="modal-body">${list.map(({row,key},i) => `<div class="history-row">
+      <strong>${esc(row.date)} · ${esc(row.project || '未分类')} · ${planLabels[key]}</strong>
+      <p class="modal-text">工记：${esc(row[key] ?? '空')}<br>计划：${esc(row.planValues[key] ?? '空')}</p>
+      <label class="field"><select aria-label="${planLabels[key]}处理方式" data-diff="${i}">
+        <option value="skip">暂不处理</option><option value="keep">保留工记值</option>
+        <option value="use">使用计划值，恢复同步</option>
+        ${key === 'content' ? '<option value="merge">合并两边文字</option>' : ''}
+      </select></label></div>`).join('')}</div>
+    <div class="modal-foot"><button class="btn ghost" id="diff-close">取消</button><button class="btn primary" id="diff-save">应用选择</button></div>`);
+  $('#diff-close').onclick = closeModal;
+  $('#diff-save').onclick = () => {
+    try{ mergeBrowserChanges(); }catch(e){ return toast(e.message,'error'); }
+    const next = new Map(myRecords().map(r => [r.id,r]));
+    for(const el of $$('[data-diff]')){
+      if(el.value === 'skip') continue;
+      const {row,key} = list[el.dataset.diff], latest = next.get(row.id);
+      if(!latest || latest.updatedAt !== row.updatedAt) return toast('记录已变化，请重新打开差异列表','error');
+      const edit = {...latest, conflicts:(latest.conflicts || []).filter(k => k !== key)};
+      if(el.value === 'use'){
+        edit[key] = row.planValues[key];
+        edit.manualFields = edit.manualFields.filter(k => k !== key);
+      }else if(el.value === 'merge'){
+        edit.content = [row.content,row.planValues.content].join('\n');
+      }
+      next.set(row.id,edit);
+    }
+    const rows = myRecords();
+    blob.records[currentUser] = rows.map(row => {
+      const edit = next.get(row.id);
+      if(edit !== row) edit.updatedAt = Math.max(Date.now(), row.updatedAt + 1);
+      return edit;
+    });
+    if(!commit()){ blob.records[currentUser] = rows; return; }
+    closeModal();
+    renderPlanLink();
+  };
+}
+
+function confirmPlanRange(data, body, onOk, options = {completed:true,in_progress:true}){
+  let range = {};
+  confirmModal({title:'确认关联与同步范围',body:body + `
+    <label class="field"><span>执行日期</span><select id="plan-range">
+      <option value="all">全部历史</option><option value="today">仅今天</option>
+      <option value="future">从今天开始</option><option value="7">最近 7 天起</option>
+      <option value="30">最近 30 天起</option><option value="custom">自定义起止日期</option></select></label>
+    <span id="plan-dates" hidden><input aria-label="开始日期" class="input" type="date" id="plan-from">
+      <input aria-label="结束日期" class="input" type="date" id="plan-to"></span>
+    <span id="plan-preview" role="status"></span>`,okText:'确认关联',onOk:() => onOk(range)});
+  const preview = () => {
+    const mode = $('#plan-range').value, today = todayStr();
+    $('#plan-dates').hidden = mode !== 'custom';
+    range = {from:'',to:''};
+    if(mode === 'custom') range = {from:$('#plan-from').value,to:$('#plan-to').value};
+    else if(mode !== 'all'){
+      range.from = fmtDate(addDays(new Date(),mode === '7' || mode === '30' ? 1 - Number(mode) : 0));
+      if(mode === 'today') range.to = today;
+    }
+    const invalid = mode === 'custom' && (!range.from || !range.to || range.from > range.to);
+    $('#confirm-ok').disabled = !!invalid;
+    if(invalid){ $('#plan-preview').textContent = '请选择有效的起止日期'; return; }
+    const {added,updated} = planChanges(data,{...options,...range});
+    $('#plan-preview').textContent = `预计新增 ${added} 条，更新 ${updated} 条。后续沿用此日期范围。`;
+  };
+  for(const id of ['plan-range','plan-from','plan-to']) $('#' + id).onchange = preview;
+  preview();
+}
+
+let planState = null;
+function stopPlanLink(){
+  clearInterval(planState?.timer);
+  planState = null;
+}
+function planActive(s){
+  return s && s === planState && currentUser === s.user && currentAccount()?.linkUserId === s.userId;
+}
+function planSchedule(s){
+  clearInterval(s.timer);
+  if(s.binding?.options.minutes){
+    s.timer = setInterval(() => autoPlanSync('minutes'), s.binding.options.minutes * 60000);
+  }
+}
+function autoPlanSync(reason){
+  const s = planState;
+  if(!document.hidden && planActive(s) && s.binding?.options[reason] && !s.error && !s.pending) syncPlan(s);
+}
+async function restorePlanLink(startup = true){
+  stopPlanLink();
+  const s = planState = { user:currentUser, userId:currentAccount().linkUserId, binding:null };
+  if(!s.userId || !fsSupported) return;
+  s.busy = true;
+  try{
+    s.binding = await withTimeout(idbGet('workLink:' + s.userId), 5000, '读取联动设置');
+    if(!planActive(s) || !s.binding) return;
+    planSchedule(s);
+    if(await withTimeout(s.binding.handle.queryPermission({mode:'read'}), 5000, '检查联动权限') !== 'granted') s.error = '需要重新授权';
+  }catch(e){ s.error = e.message; }
+  finally{
+    s.busy = false;
+    if(planActive(s)){ renderPlanLink(); if(startup) autoPlanSync('startup'); }
+  }
+}
+async function storePlan(s, binding, preferencesOnly = false, historyOnly = false){
+  if(!planActive(s)) return;
+  if(!historyOnly && binding) binding.revision = uid();
+  await idbSet('workLink:' + s.userId, binding, true);
+  if(!historyOnly) localStorage.setItem('workLinkChange:' + s.userId, uid());
+  if(!planActive(s)) return;
+  s.binding = binding;
+  if(!preferencesOnly){
+    s.pending = null;
+    s.approved = null;
+    s.approvedData = null;
+    s.approvedRange = null;
+    s.error = '';
+  }
+  planSchedule(s);
+}
+async function withPlanBinding(s, run){
+  return versionLock('workLink:' + s.userId, async () => {
+    if(!planActive(s)) return;
+    const saved = await idbGet('workLink:' + s.userId);
+    if(!planActive(s)) return;
+    if(saved?.linkId !== s.binding?.linkId || saved?.revision !== s.binding?.revision){
+      await restorePlanLink(false);
+      toast('联动设置已在其他页面变化，已重新加载','info');
+      return;
+    }
+    return run();
+  });
+}
+function planError(s, e){
+  if(!planActive(s) || e.name === 'AbortError') return;
+  s.error = e.name === 'NotFoundError' ? '联动文件已移动或删除，请更换文件' :
+    e.name === 'NotAllowedError' ? '联动文件需要重新授权' : e.message || '联动失败';
+  toast(s.error, 'error');
+}
+async function syncPlan(s, manual = false){
+  if(!planActive(s) || s.busy || !s.binding) return;
+  const b = s.binding;
+  s.busy = true;
+  renderPlanLink();
+  try{
+    const permission = manual ? b.handle.requestPermission({mode:'read'}) : b.handle.queryPermission({mode:'read'});
+    if(await withTimeout(permission, 60000, '联动文件授权') !== 'granted') throw new Error('需要重新授权');
+    const { data } = await readPlanLink(b.handle);
+    if(!planActive(s)) return;
+    if(data?.linkId !== b.linkId || data.accounts.gongji?.userId !== s.userId){
+      throw new Error('联动文件已更换或工记账号不匹配，请重新绑定');
+    }
+    const peer = data.accounts.workPlan;
+    if(b.peer && b.peer.userId !== peer?.userId) throw new Error('工作计划账号已变更，已停止同步');
+    if(peer && !b.peer && (s.approved !== peer.userId || JSON.stringify(data) !== s.approvedData)){
+      s.pending = data;
+      s.error = '';
+      if(manual) confirmPlanPeer(s);
+      else toast('工作计划已接入，请到设置确认关联账号', 'info');
+      return;
+    }
+    await withPlanBinding(s, async () => {
+      const options = peer && !b.peer ? {...b.options,...s.approvedRange} : b.options;
+      const result = peer ? importPlanLogs(data, options) : '等待工作计划绑定';
+      const history = [{ time:Date.now(), result }, ...b.history].slice(0, 20);
+      await storePlan(s, { ...b, options, peer, history }, false, !(peer && !b.peer));
+      if(manual && planActive(s)) toast(result, 'success');
+    });
+  }catch(e){ planError(s, e); }
+  finally{
+    s.busy = false;
+    if(planActive(s)) renderPlanLink();
+  }
+}
+function confirmPlanPeer(s){
+  const data = s.pending, peer = data.accounts.workPlan;
+  confirmPlanRange(data, `工记：${esc(currentAccount().name)}<br>工作计划：${esc(peer.username)}`, range => {
+    s.approved = peer.userId;
+    s.approvedData = JSON.stringify(data);
+    s.approvedRange = range;
+    syncPlan(s, true);
+  },s.binding.options);
+}
+async function bindPlan(s, handle, snapshot, range = {}){
+  if(!planActive(s) || s.busy) return;
+  s.busy = true;
+  renderPlanLink();
+  try{
+    const write = !snapshot.data?.accounts.gongji;
+    const mode = write ? 'readwrite' : 'read';
+    if(await withTimeout(handle.requestPermission({mode}), 60000, '文件授权') !== 'granted') throw new Error('未获得联动文件权限');
+    const { text, data } = await readPlanLink(handle);
+    if(text !== snapshot.text) throw new Error('文件在确认期间已变化，请重新选择');
+    if(!planActive(s)) return;
+    mergeBrowserChanges();
+    if(!planActive(s)){
+      toast('账号已变化，请重新登录', 'error');
+      return;
+    }
+    if(!s.userId){
+      currentAccount().linkUserId = s.userId = uid();
+      if(!persistUserState()){
+        delete currentAccount().linkUserId;
+        s.userId = undefined;
+        throw new Error('无法保存联动身份');
+      }
+    }
+    const doc = data || { type:'work-link', version:1, linkId:uid(), createdBy:'gongji',
+      createdAt:new Date().toISOString(), accounts:{workPlan:null}, workLogs:[] };
+    if(write){
+      doc.accounts.gongji = { userId:s.userId, username:currentAccount().name };
+      const stream = await withTimeout(handle.createWritable({mode:'exclusive'}), 10000, '打开联动文件');
+      try{
+        if(!planActive(s) || (await readPlanLink(handle)).text !== text) throw new Error('文件或账号已变化，已取消写入');
+        await withTimeout(stream.write(JSON.stringify(doc, null, 2)), 10000, '写入联动文件');
+        if(!planActive(s)) throw new Error('账号已变化');
+        await withTimeout(stream.close(), 10000, '保存联动文件');
+      }catch(e){ try{ await stream.abort(); }catch{} throw e; }
+    }
+    await withPlanBinding(s, () => storePlan(s, { handle, linkId:doc.linkId, peer:doc.accounts.workPlan || null, history:[],
+      options:{startup:true, focus:true, minutes:5, completed:true, in_progress:true,...range} }));
+    if(!planActive(s)) return;
+    s.busy = false;
+    await syncPlan(s, true);
+  }catch(e){ planError(s, e); }
+  finally{ s.busy = false; if(planActive(s)) renderPlanLink(); }
+}
+async function choosePlan(s, name){
+  if(!planActive(s) || s.busy) return;
+  s.busy = true;
+  try{
+    let handle;
+    if(name){
+      const dir = await window.showDirectoryPicker({ mode:'readwrite' });
+      if(!planActive(s)) return;
+      // 只创建缺失文件，不截断同名文件。
+      handle = await dir.getFileHandle(name, { create:true });
+    }else{
+      [handle] = await window.showOpenFilePicker({types:[{description:'应用联动 JSON',accept:{'application/json':['.json']}}]});
+    }
+    if(fileHandle && (handle === fileHandle || await handle.isSameEntry?.(fileHandle))) throw new Error('不能使用个人数据文件');
+    const snapshot = await readPlanLink(handle);
+    if(!planActive(s)) return;
+    const data = snapshot.data;
+    if(name && data) throw new Error('同名文件已存在，请选择绑定或使用其他名称');
+    if(data?.accounts.gongji && data.accounts.gongji.userId !== s.userId) throw new Error('该文件已关联其他工记账号');
+    const peer = data?.accounts.workPlan;
+    const body = `文件：${esc(handle.name)}<br>工记：${esc(currentAccount().name)}<br>` +
+        (peer ? `工作计划：${esc(peer.username)}<br>${peer.username !== currentAccount().name ? '两个账号名称不同，请确认归属。<br>' : ''}`
+          : '待工作计划绑定同一文件后确认关联。') +
+        (!data?.accounts.gongji ? '<br>将写入工记用户名和联动 ID。' : '') +
+        (s.binding ? '<br>原联动将断开，历史记录保留。' : '');
+    if(peer) return confirmPlanRange(data,body,range => bindPlan(s,handle,snapshot,range));
+    confirmModal({
+      title:data ? '绑定联动文件' : '初始化空白联动文件', body,
+      okText:data ? '确认关联' : '确认初始化', onOk:() => bindPlan(s, handle, snapshot)
+    });
+  }catch(e){ if(planActive(s) && e.name !== 'AbortError') toast(e.message, 'error'); }
+  finally{ s.busy = false; if(planActive(s)) renderPlanLink(); }
+}
+function newPlanFile(s){
+  openModal(`<div class="modal-head"><h3>新建联动文件</h3></div>
+    <div class="modal-body"><label class="field"><span>文件名</span><input id="plan-name" value="工作联动_${esc(currentAccount().name)}.json"></label></div>
+    <div class="modal-foot"><button class="btn ghost" id="plan-cancel">取消</button><button class="btn primary" id="plan-folder">选择保存目录</button></div>`);
+  $('#plan-cancel').onclick = closeModal;
+  $('#plan-folder').onclick = () => {
+    let name = $('#plan-name').value.trim();
+    if(!name || /[\\/:*?"<>|]/.test(name)) return toast('请输入有效的文件名', 'error');
+    if(!/\.json$/i.test(name)) name += '.json';
+    closeModal();
+    choosePlan(s, name);
+  };
+}
+
+function renderPlanLink(){
+  const panel = $('#plan-panel'), s = planState;
+  if(!panel || !currentUser || view !== 'settings') return;
+  const heading = '<h2 class="card-title">应用联动 · 工作计划</h2>';
+  if(!fsSupported || !window.showOpenFilePicker){
+    panel.innerHTML = heading + '<p class="hint">当前浏览器不支持本地文件联动，请使用桌面版 Chrome 或 Edge。</p>';
+    return;
+  }
+  if(!planActive(s)){
+    panel.innerHTML = heading + '<p class="hint">账号身份已变化，请重新登录。</p>';
+    return;
+  }
+  const b = s.binding, o = b?.options, recent = b?.history[0];
+  const overrides = planOverrides();
+  const conflicts = overrides.filter(({row,key}) => row.conflicts?.includes(key)).length;
+  const status = s.busy ? '处理中…' : s.error || (s.pending ? '待确认账号' : !b ? '未绑定' : b.peer ? '已连接' : '等待工作计划绑定');
+  const historyOpen = $('details', panel)?.open;
+  const check = (key, label) => `<label class="check"><input type="checkbox" data-plan="${key}" ${o[key] ? 'checked' : ''}>${label}</label>`;
+  const historyLine = item => `${new Date(item.time).toLocaleString()} · ${esc(item.result)}`;
+  panel.innerHTML = heading + `
+    <div class="data-status" role="status"><span class="ds-dot ${s.error ? 'red' : b?.peer ? 'green' : 'amber'}"></span>${esc(status)}
+      ${b ? `<span class="muted-sm">${esc(b.handle.name)} · ${esc(currentAccount().name)}${b.peer ? ' / ' + esc(b.peer.username) : ''}</span>` : ''}</div>
+    ${b ? `<div class="btn-row">
+      ${check('startup','打开时同步')}${check('focus','返回窗口时同步')}
+      <label class="check">定时同步<select class="input" data-plan="minutes">${[0,1,5,15,30,60].map(n =>
+        `<option value="${n}" ${o.minutes === n ? 'selected' : ''}>${n ? n + ' 分钟' : '关闭'}</option>`).join('')}</select></label>
+    </div><div class="btn-row"><span class="muted-sm">同步范围</span>${check('completed','已完成')}${check('in_progress','进行中')}
+      ${b.peer ? `<button class="link" id="plan-period">${o.from ? esc(o.from) + ' 至 ' + esc(o.to || '以后') : '全部日期'} · 修改</button>` : ''}</div>` : ''}
+    <div class="btn-row">
+      ${b ? `<button class="btn primary sm" id="plan-sync">${s.pending ? '确认关联账号' : s.error ? '重新连接' : '立即同步'}</button>` : ''}
+      ${window.showDirectoryPicker ? `<button class="btn ghost sm" id="plan-new">${icon('file',14)}新建联动文件</button>` : ''}
+      <button class="btn ghost sm" id="plan-open">${icon('link',14)}${b ? '更换联动文件' : '绑定联动文件'}</button>
+      ${b ? '<button class="btn ghost sm" id="plan-remove">解除联动</button>' : ''}
+      ${overrides.length ? `<button class="btn ghost sm" id="plan-diffs">同步差异 ${overrides.length} 项 · 待处理 ${conflicts}</button>` : ''}
+    </div>
+    ${recent ? `<details ${historyOpen ? 'open' : ''}><summary>上次同步：${historyLine(recent)}</summary>
+        ${b.history.map(item => `<p class="hint">${historyLine(item)}</p>`).join('')}</details>` : ''}
+    <p class="hint">${b ? '工作计划 → 工记 · 不回传工记记录，解除联动保留历史。' : '可选择空白 JSON、空对象 {} 或已有联动文件，与个人数据文件分开保存。'}</p>`;
+  if(s.busy){ $$('button,input,select', panel).forEach(el => el.disabled = true); return; }
+  if($('#plan-new')) $('#plan-new').onclick = () => newPlanFile(s);
+  $('#plan-open').onclick = () => choosePlan(s);
+  if($('#plan-diffs')) $('#plan-diffs').onclick = reviewPlanFields;
+  if(!b) return;
+  $('#plan-sync').onclick = () => s.pending ? confirmPlanPeer(s) : syncPlan(s, true);
+  const change = async binding => {
+    if(!planActive(s) || s.busy) return;
+    s.busy = true;
+    try{ await withPlanBinding(s, () => storePlan(s, binding, !!binding)); }
+    catch(e){ planError(s, e); }
+    finally{ s.busy = false; if(planActive(s)) renderPlanLink(); }
+  };
+  if($('#plan-period')) $('#plan-period').onclick = async () => {
+    try{
+      const {data} = await readPlanLink(b.handle);
+      if(!planActive(s) || b !== s.binding) return;
+      if(data?.linkId !== b.linkId || data.accounts.gongji?.userId !== s.userId || data.accounts.workPlan?.userId !== b.peer.userId){
+        throw new Error('文件或账号已变化，请重新绑定');
+      }
+      confirmPlanRange(data,'调整同步日期不会删除已导入的历史记录。',async range => {
+        await change({...b,options:{...o,...range}});
+        if(planActive(s) && !s.error) syncPlan(s,true);
+      },o);
+    }catch(e){ planError(s,e); renderPlanLink(); }
+  };
+  $('#plan-remove').onclick = () => confirmModal({ title:'解除本机联动？',
+    body:'仅断开本浏览器的连接。联动文件、账号归属和已同步记录均保留。',
+    okText:'解除联动', onOk:() => change(null) });
+  $$('[data-plan]', panel).forEach(input => input.onchange = () => {
+    const options = {...o, [input.dataset.plan]:input.type === 'checkbox' ? input.checked : Number(input.value)};
+    if(!options.completed && !options.in_progress){
+      input.checked = true;
+      return toast('请至少保留一种工作状态', 'error');
+    }
+    change({...b, options});
+  });
+}
+
+function updateFileControls(){
+  const controls = $('#file-controls');
+  if(!controls) return;
+  const disabled = !!fileRestoring;
+  $('#btn-file-new').disabled = $('#btn-file-open').disabled = disabled;
+  if(disabled || !fileHandle){
+    $('#btn-file-sync')?.remove();
+    $('#btn-file-unbind')?.remove();
+  }else if(!$('#btn-file-sync')){
+    controls.insertAdjacentHTML('beforeend',`<button class="btn ghost sm" id="btn-file-sync">立即同步</button>
+      <button class="btn ghost sm" id="btn-file-unbind">断开绑定</button>`);
+    $('#btn-file-unbind').onclick = unbindFile;
+    $('#btn-file-sync').onclick = async () => {
+      if(!fileConnected){ await reconnectFile(); return; }
+      if(await syncFromFile()){ refreshApp(); toast('已与个人 JSON 同步', 'success'); }
+    };
+  }
+}
 function renderSettings(){
   const acc = currentAccount();
   const cfg = currentSettings().ai;
   $('#view-root').innerHTML = `
-    <div class="view-head"><div><h1>设置</h1><p class="sub">主题、数据安全与 AI 配置</p></div></div>
+    <div class="view-head"><div><h1>设置</h1><p class="sub">主题、数据安全、应用联动与 AI 配置</p></div></div>
 
     <section class="card">
       <h2 class="card-title">外观</h2>
@@ -2170,11 +3399,9 @@ function renderSettings(){
       <h2 class="card-title">用户数据 JSON 文件</h2>
       <div class="data-status" id="ds-status">${dsStatusHtml()}</div>
       ${fsSupported ? `
-      <div class="btn-row">
+      <div class="btn-row" id="file-controls">
         <button class="btn ghost sm" id="btn-file-new">${icon('file', 14)}创建用户数据 JSON</button>
         <button class="btn ghost sm" id="btn-file-open">${icon('link', 14)}绑定已有 JSON</button>
-        ${fileHandle ? '<button class="btn ghost sm" id="btn-file-sync">立即同步</button>' : ''}
-        ${fileHandle ? '<button class="btn ghost sm" id="btn-file-unbind">断开绑定</button>' : ''}
       </div>
       <p class="hint">个人 JSON 包含当前账号、密码校验信息、记录、分类、配置和草稿。保存位置由你选择，可放在同步盘目录。换电脑后，在登录页打开这一个 JSON，再用原账号密码登录即可。</p>` : ''}
       <div class="divider"></div>
@@ -2191,6 +3418,9 @@ function renderSettings(){
         </div>
       </div>
     </section>
+
+    <section class="card" id="versions-panel"></section>
+    <section class="card" id="plan-panel"></section>
 
     <section class="card">
       <div class="card-head" style="margin-bottom:6px">
@@ -2226,24 +3456,31 @@ function renderSettings(){
     <section class="card">
       <h2 class="card-title">账号</h2>
       <div class="ai-fields" style="margin-top:0">
+        <p class="hint" style="overflow-wrap:anywhere">${acc.userId ? '永久 ID：'+esc(acc.userId) : '旧版账号 · 可用原密码升级并生成恢复密钥'}</p>
         <div class="row2">
+          <label class="field"><span>用户名</span><input id="acc-name" class="input" value="${esc(acc.name)}" ${acc.userId ? '' : 'disabled'}></label>
           <label class="field"><span>显示名</span><input id="acc-display" class="input" value="${esc(acc.displayName || '')}"></label>
-          <div class="field"><span>&nbsp;</span><button class="btn ghost sm" id="btn-acc-save">保存显示名</button></div>
+        </div>
+        <div class="btn-row"><button class="btn ghost sm" id="btn-acc-save">保存账号信息</button>
+          <button class="btn ghost sm" id="btn-security">${acc.userId ? '重新生成恢复密钥' : '升级账号'}</button>
+          ${Object.hasOwn(acc,'legacyCreatedAt') ? '<button class="btn ghost sm" id="upgrade-copy">导出升级前备份</button>' : ''}
+          <button class="btn ghost sm" id="btn-transfer">迁移工作数据</button>
+          <input type="file" id="transfer-file" accept=".json" hidden>
         </div>
         <div class="row2">
           <label class="field"><span>当前密码</span><input id="pwd-old" type="password" class="input"></label>
-          <label class="field"><span>新密码（至少 4 位）</span><input id="pwd-new" type="password" class="input"></label>
+          <label class="field"><span>新密码（至少 8 位）</span><input id="pwd-new" type="password" class="input"></label>
         </div>
         <div class="btn-row">
-          <button class="btn ghost sm" id="btn-pwd">修改密码</button>
+          <button class="btn ghost sm" id="btn-pwd" ${acc.userId ? '' : 'disabled'}>修改密码</button>
           <button class="btn ghost sm" id="btn-logout2">退出登录</button>
-          <span class="muted-sm">请牢记密码，本地账号密码无法找回</span>
+          <span class="muted-sm">${acc.userId ? '修改用户名时请填写当前密码' : '请先升级账号再修改密码'}</span>
         </div>
       </div>
     </section>
 
     <section class="card">
-      <h2 class="card-title">关于与数据安全</h2>
+      <h2 class="card-title">关于工记 2.0 与数据安全</h2>
       <ul class="about-list">
         <li>• 账号、记录和配置保存在此电脑的浏览器与可选 JSON 文件中。使用 AI 时，汇报内容会发送给你配置的服务商。</li>
         <li>• 多人可共用一份软件，各自注册账号登录，数据按账号完全隔离。</li>
@@ -2251,6 +3488,8 @@ function renderSettings(){
         <li>• 版本 v${APP_VERSION} · 纯本地单文件应用，可离线使用。</li>
       </ul>
     </section>`;
+  renderVersions();
+  renderPlanLink();
   $('#s-theme').addEventListener('click', e => {
     const b = e.target.closest('.theme-opt');
     if(!b) return;
@@ -2285,46 +3524,48 @@ function renderSettings(){
   if(fsSupported){
     $('#btn-file-new').onclick = bindNewFile;
     $('#btn-file-open').onclick = bindExistingFile;
-    const ub = $('#btn-file-unbind');
-    if(ub) ub.onclick = unbindFile;
-    const sync = $('#btn-file-sync');
-    if(sync) sync.onclick = async () => {
-      if(!fileConnected){ await reconnectFile(); return; }
-      if(await syncFromFile()){ refreshApp(); toast('已与个人 JSON 同步', 'success'); }
-    };
   }
   $('#btn-export').onclick = exportBackup;
   $('#btn-import').onclick = () => $('#import-file').click();
   $('#btn-clear-records').onclick = () => {
     confirmModal({
       title:'清空我的全部记录？',
-      body:`将删除账号「${esc(currentAccount().displayName)}」下的所有工作记录，且无法恢复。`,
+      body:`将先备份账号「${esc(currentAccount().displayName)}」的记录，再移入回收站，保留 30 天。`,
       danger:true, okText:'清空', requireText:'清空',
-      onOk:() => {
-        myRecords().forEach(record => {
-          userSettings().deletedRecords[record.id] = Math.max(Date.now(), (record.updatedAt || record.createdAt || 0) + 1);
-        });
-        blob.records[currentUser] = [];
-        commit(); toast('记录已清空', 'info');
-      }
+      onOk:() => protectedChange('清空前', () => {
+        if(updateTrash('remove', myRecords().map(r => r.id))) toast('已移入回收站', 'info');
+      })
     });
   };
   $('#btn-del-account').onclick = () => {
     confirmModal({
       title:'注销并删除我的账号？',
-      body:'将删除此浏览器中的账号、记录和配置。已导出或绑定的 JSON 文件会保留。',
+      body:'将删除此浏览器中的账号、记录、回收站、本机历史版本和配置。磁盘上的 JSON 文件会保留。',
       danger:true, okText:'删除账号', requireText:currentAccount().name,
       onOk:async () => {
+        const owner = currentUser, key = versionKey(owner), linkId = currentAccount().linkUserId;
         await unbindFile();
-        clearDailyDraft();
+        if(currentUser !== owner) return;
+        try{ mergeBrowserChanges(); }
+        catch(e){ toast(e.message, 'error'); return; }
+        const before = structuredClone(blob), draftKey = dailyDraftKey();
         delete blob.accounts[currentUser];
         delete blob.records[currentUser];
         delete blob.settings.users[currentUser];
         currentUser = null;
         blob.settings.session = null;
         blob.settings.lastUser = Object.keys(blob.accounts)[0] || '';
-        commit();
+        if(!commit(true)){ blob = before; currentUser = owner; return; }
         showAuth();
+        try{
+          localStorage.removeItem(draftKey);
+          if(before.accounts[owner].userId) await idbDel('upgrade:'+before.accounts[owner].userId);
+          await versionLock(key, () => idbDel(key));
+          if(linkId){
+            await versionLock('workLink:' + linkId, () => idbDel('workLink:' + linkId));
+            localStorage.setItem('workLinkChange:' + linkId,uid());
+          }
+        }catch{ return toast('账号已删除，本机历史数据未能完全清理','error'); }
         toast('账号已删除', 'info');
       }
     });
@@ -2388,27 +3629,39 @@ function renderSettings(){
       }
     });
   }
-  $('#btn-acc-save').onclick = () => {
+  $('#btn-security').onclick = securityModal;
+  if($('#upgrade-copy')) $('#upgrade-copy').onclick = async () => {
+    const data = await idbGet('upgrade:'+acc.userId);
+    if(!data || currentAccount() !== acc) return toast('本浏览器未找到升级备份','info');
+    downloadText('工记_升级前_'+acc.name+'.json',data);
+  };
+  $('#btn-transfer').onclick = () => $('#transfer-file').click();
+  $('#transfer-file').onchange = previewTransfer;
+  $('#btn-acc-save').onclick = () => authAction(async () => {
+    const account = currentAccount(), key = currentUser, name = $('#acc-name').value.trim();
     const v = $('#acc-display').value.trim();
     if(!v){ toast('显示名不能为空', 'error'); return; }
-    currentAccount().displayName = v;
-    currentAccount().updatedAt = Date.now();
-    commit();
-    toast('显示名已更新', 'success');
-  };
-  $('#btn-pwd').onclick = async () => {
+    if(name !== account.name){
+      if(!account.userId || !validName(name)) throw new Error('用户名需为 2-20 位字母、数字、中文或下划线');
+      if(!await localAuth.verify(account,$('#pwd-old').value)) throw new Error('修改用户名需要正确的当前密码');
+      mergeBrowserChanges();
+      if([name.toLowerCase(),accountKey(name)].some(k => k && k !== key && blob.accounts[k])) throw new Error('该用户名已注册或保留');
+      saveIdentity(key,account,{name,displayName:v});
+    }else{
+      const before = structuredClone(account);
+      account.displayName = v; account.updatedAt = Date.now();
+      if(!commit()){ blob.accounts[key] = before; return; }
+    }
+    toast('账号信息已更新', 'success');
+  });
+  $('#btn-pwd').onclick = () => authAction(async () => {
     const old1 = $('#pwd-old').value, nw = $('#pwd-new').value;
-    if(nw.length < 4){ toast('新密码至少 4 位', 'error'); return; }
-    const acc = currentAccount();
-    const oldHash = await hashPassword(old1, acc.salt);
-    if(oldHash !== acc.hash){ toast('当前密码不正确', 'error'); return; }
-    acc.salt = uid().replace(/-/g,'');
-    acc.hash = await hashPassword(nw, acc.salt);
-    acc.updatedAt = Date.now();
-    commit();
-    $('#pwd-old').value = ''; $('#pwd-new').value = '';
+    if(nw.length < 8) throw new Error('新密码至少 8 位');
+    const account = currentAccount(), key = currentUser;
+    if(!account.userId || !await localAuth.verify(account,old1)) throw new Error('当前密码不正确');
+    saveIdentity(key,account,await localAuth.credentials(nw));
     toast('密码已修改', 'success');
-  };
+  });
   $('#btn-logout2').onclick = logout;
 }
 
@@ -2422,6 +3675,7 @@ function renderView(){
     if(view === 'daily') buildDaily();
     else if(view === 'weekly') renderWeekly();
     else if(view === 'monthly') renderMonthly();
+    else if(view === 'trash') renderTrash();
     else renderSettings();
   } catch(err){
     console.error('[render]', err);
@@ -2438,9 +3692,14 @@ function refreshApp(){
     return;
   }
   if(view === 'daily'){ updateDaily(); return; }
+  if(view === 'trash' && $('#trash-results')){ renderTrashResults(true); return; }
   renderView();
 }
 function updateChrome(){
+  const binBadge = $('#trash-badge');
+  const count = trashItems().length;
+  binBadge.textContent = count > 99 ? '99+' : count;
+  binBadge.style.display = count ? '' : 'none';
   const badge = $('#nav-badge');
   if(badge){
     const t = todayStr();
@@ -2452,18 +3711,20 @@ function updateChrome(){
   $('#user-avatar').textContent = (currentAccount().displayName || '用').slice(0, 1);
   updateDataStatus();
 }
-function welcomeModal(){
+function welcomeModal(secret){
   openModal(`
     <div class="modal-head"><h3>欢迎使用工记</h3></div>
     <div class="modal-body">
       <p class="modal-text"><strong>账号已注册，目前保存在此浏览器中，尚未生成 JSON 文件。</strong></p>
+      ${recoveryPanel(secret)}
       <p class="modal-text">创建个人 JSON 后，账号、记录、分类、配置和草稿都会自动写入同一个文件。可保存到本机文件夹或同步盘目录。</p>
     </div>
     <div class="modal-foot">
       <button class="btn ghost" id="wc-later">暂用浏览器保存</button>
       <button class="btn primary" id="wc-bind">${fsSupported ? '创建用户数据 JSON' : '先导出一份备份'}</button>
     </div>`, false);
-  $('#wc-later').onclick = () => { closeModal(); backupBannerDismissed = true; };
+  wireSecret(secret);
+  $('#wc-later').onclick = () => { closeModal(); backupBannerDismissed = true; clearBanner(); };
   $('#wc-bind').onclick = () => { closeModal(); backupBannerDismissed = true; if(fsSupported) bindNewFile(); else exportBackup(); };
 }
 
@@ -2478,10 +3739,12 @@ function wireAuth(){
     const b = e.target.closest('button');
     if(b) switchAuthTab(b.dataset.tab);
   });
-  $('#login-form').addEventListener('submit', e => { e.preventDefault(); doLogin(); });
-  $('#register-form').addEventListener('submit', e => { e.preventDefault(); doRegister(); });
+  $('#forgot').onclick = forgotPassword;
+  $('#login-form').addEventListener('submit', e => { e.preventDefault(); authAction(doLogin); });
+  $('#register-form').addEventListener('submit', e => { e.preventDefault(); authAction(doRegister); });
 }
 function wireShell(){
+  $('.nav-item[data-view="trash"]').insertAdjacentHTML('afterbegin',icon('trash',18));
   $('#storage-location').onclick = () => { view = 'settings'; renderView(); };
   $$('.nav-item').forEach(b => b.addEventListener('click', () => {
     const target = b.dataset.view;
@@ -2562,7 +3825,7 @@ function wireShell(){
   $('#modal-root').addEventListener('click', e => {
     if(e.target.classList.contains('overlay') && e.target.dataset.dismiss === '1') closeModal();
   });
-  document.addEventListener('keydown', e => { if(e.key === 'Escape') closeModal(); });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('#recovery-secret')) closeModal(); });
   $('#import-file').addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -2583,37 +3846,63 @@ function wireShell(){
   });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if(currentTheme() === 'auto') applyTheme(); });
   const syncIfActive = () => {
+    if(!document.hidden) dailyVersion();
     if(currentUser && fileConnected && !document.hidden) syncFromFile();
   };
   window.addEventListener('focus', () => {
     syncIfActive();
+    autoPlanSync('focus');
     if(currentUser && view === 'settings') refreshAIServiceStatus();
   });
+  window.addEventListener('storage', event => {
+    if(currentUser && currentAccount()?.linkUserId && event.key === 'workLinkChange:' + currentAccount().linkUserId){
+      restorePlanLink(false);
+      return;
+    }
+    if(event.key !== LS_KEY || !blob) return;
+    try{
+      if(!mergeBrowserChanges()) return;
+      if(currentUser && !planActive(planState)) restorePlanLink(false);
+      // 两个页面同时写入时，补回最后一次写入遗漏的新增记录。
+      const latest = JSON.parse(lastStored);
+      const missing = Object.entries(blob.records).some(([user, rows]) => {
+        const ids = new Set((latest.records[user] || []).map(row => row.id));
+        return rows.some(row => !ids.has(row.id));
+      });
+      if(missing) saveLS();
+      refreshApp();
+    }catch(e){ toast(e.message, 'error'); }
+  });
   document.addEventListener('visibilitychange', syncIfActive);
+  document.addEventListener('visibilitychange', () => autoPlanSync('focus'));
   setInterval(syncIfActive, 30000);
 }
 async function init(){
-  wireAuth();
-  wireShell();
-  blob = migrate(loadLS() || defaultBlob());
-  Object.keys(blob.accounts).forEach(user => {
-    const settings = userSettings(user);
-    if(Object.prototype.hasOwnProperty.call(settings, 'draft')) return;
-    try{
-      const raw = localStorage.getItem('gongji_daily_draft_' + user);
-      if(raw){ settings.draft = JSON.parse(raw); settings.draftUpdatedAt = Date.now(); }
-    }catch(e){}
-  });
-  const s = blob.settings.session;
-  if(s && s.expires > Date.now() && blob.accounts[s.user]){
-    currentUser = s.user;
-    await restoreFileHandle(currentUser);
-    if(fileConnected) saveLS();
-    applyTheme();
-    enterApp();
-  }else{
-    if(s){ blob.settings.session = null; saveLS(); }
-    showAuth();
+  try{
+    wireAuth();
+    wireShell();
+    lastStored = localStorage.getItem(LS_KEY);
+    blob = migrate(loadLS(lastStored) || defaultBlob());
+    Object.keys(blob.accounts).forEach(user => {
+      const settings = userSettings(user);
+      if(Object.prototype.hasOwnProperty.call(settings, 'draft')) return;
+      try{
+        const raw = localStorage.getItem('gongji_daily_draft_' + user);
+        if(raw){ settings.draft = JSON.parse(raw); settings.draftUpdatedAt = Date.now(); }
+      }catch(e){}
+    });
+    const s = blob.settings.session;
+    if(s && s.expires > Date.now() && blob.accounts[s.user] && s.revision === blob.accounts[s.user].authRevision){
+      currentUser = s.user;
+      applyTheme();
+      enterApp(true);
+    }else{
+      if(s){ blob.settings.session = null; saveLS(); }
+      showAuth();
+    }
+  }catch(e){
+    console.error('[init]', e);
+    try{ showAuth(); }catch(_){}
   }
 }
 document.addEventListener('DOMContentLoaded', init);

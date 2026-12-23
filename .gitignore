@@ -1,19 +1,37 @@
-# ===== 用户数据（含个人工作记录，切勿提交到仓库）=====
+# 默认不接收新文件。新增源码或文档时，先审核，再逐个放行具体路径。
+*
+!/.gitattributes
+!/.gitignore
+!/README.md
+!/工作记录助手.html
+!/使用说明.md
+!/工作联动协议.md
+!/ai-bridge.mjs
+!/register-ai.ps1
+!/start-ai.ps1
+!/启动AI助手.cmd
+!/tests/
+!/tests/ai-bridge.test.mjs
+!/tests/ai-live.mjs
+!/tests/regression.mjs
+
+# 即使将来扩大白名单，也不应提交个人数据和密钥
 work_data/
+private/
 *.json
 *.json.*
-
-# ===== 私密配置与凭据（仅示例配置可公开）=====
+*.txt
+*.csv
+*.xlsx
+*.zip
 .env
 .env.*
-!.env.example
-!.env.sample
-private/
 *.local
 *.pem
 *.key
 *.p12
 *.pfx
+*恢复密钥*
 
 # ===== 打包产物 / 临时文件 =====
 .trae-html-share-packages/
