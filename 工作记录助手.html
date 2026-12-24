@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>工记 2.0 · 工作记录助手</title>
+<title>工记 2.1 · 工作记录助手</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%234c6ef5'/%3E%3Cpath d='M28 53l15 15 29-34' stroke='%23fff' stroke-width='11' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <script>
 try{
@@ -24,6 +24,7 @@ try{
   --ok:#2f9e44; --ok-soft:rgba(47,158,68,.12);
   --doing:#e8590c; --doing-soft:rgba(232,89,12,.13);
   --danger:#e03131; --danger-hover:#c92a2a; --danger-soft:rgba(224,49,49,.09);
+  --select-checked:#116b5b; --select-checked-bg:#e8f5ef; --select-hover:#eef5f0;
   --shadow:0 1px 2px rgba(23,32,64,.05),0 6px 24px -10px rgba(23,32,64,.12);
   --shadow-lg:0 24px 64px -16px rgba(23,32,64,.3);
   --radius:14px; --radius-sm:10px;
@@ -38,6 +39,7 @@ html.dark{
   --ok:#69db7c; --ok-soft:rgba(105,219,124,.14);
   --doing:#ffa94d; --doing-soft:rgba(255,169,77,.15);
   --danger:#ff6b6b; --danger-hover:#ff8787; --danger-soft:rgba(255,107,107,.13);
+  --select-checked:#89ded0; --select-checked-bg:#203e3b; --select-hover:#253142;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 28px -12px rgba(0,0,0,.5);
   --shadow-lg:0 24px 72px -16px rgba(0,0,0,.6);
 }
@@ -171,12 +173,14 @@ html.dark .auth-bg::after{opacity:.28}
   display:inline-flex; align-items:center; justify-content:center; font-style:normal;
 }
 .sidebar-foot{border-top:1px solid var(--border); padding-top:12px; display:flex; flex-direction:column; gap:10px}
-.user-row{display:flex; align-items:center; gap:9px; padding:0 6px}
+.user-row{display:flex; align-items:center; gap:9px; padding:5px 6px; min-width:0; min-height:40px; border-radius:8px; text-align:left}
+.user-row:hover,.user-row[aria-current="page"]{background:var(--surface-2)}
 .avatar{
   width:30px; height:30px; border-radius:50%; background:var(--accent-soft); color:var(--accent);
   display:inline-flex; align-items:center; justify-content:center; font-weight:600; font-size:14px; flex-shrink:0;
 }
-.user-row span:last-child{font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.user-row #user-name{font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.user-row>svg{margin-left:auto; color:var(--ink-3)}
 .foot-actions{display:flex; gap:4px; padding:0 2px}
 .main{flex:1; min-width:0; padding:26px 32px 48px; max-width:calc(880px + 64px); margin:0 auto; width:100%}
 .view-head{display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:18px}
@@ -233,6 +237,14 @@ html.dark .auth-bg::after{opacity:.28}
 .entry:hover{border-color:var(--border-strong)}
 .entry-meta{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:7px}
 .entry-text{white-space:pre-wrap; word-break:break-word; line-height:1.7; font-size:14px}
+.entry-title{font-size:15px; margin:0 0 4px; overflow-wrap:anywhere}
+.entry-detail{margin:9px 0 0; display:grid; grid-template-columns:max-content minmax(0,1fr); gap:5px 10px; font-size:13px}
+.entry-detail dt,.entry-sessions h4{margin:0; font-weight:600; color:var(--ink-2)}
+.entry-detail dd{margin:0; white-space:pre-wrap; overflow-wrap:anywhere}
+.entry-sessions{margin-top:10px; padding-top:8px; border-top:1px solid var(--border); font-size:13px}
+.entry-sessions ul{margin:5px 0 0; padding:0; list-style:none}
+.entry-sessions li{display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:4px; font-variant-numeric:tabular-nums}
+.entry-remark-input{margin-top:10px}
 .entry-actions{margin-left:auto; display:flex; gap:2px; opacity:0; transition:opacity .15s}
 .trash-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:15px 0}
 .trash-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;border-radius:8px}
@@ -267,11 +279,41 @@ html.dark .chip.project{color:hsl(var(--ph) 85% 70%)}
 .period-title{flex:1; text-align:center}
 .period-title strong{font-size:15px; display:block}
 .period-title span{font-size:12px; color:var(--ink-3)}
-.month-input,.range-row input[type="date"]{
-  background:var(--surface); border:1px solid var(--border-strong); border-radius:8px;
-  padding:6px 9px; font-size:13px; color:var(--ink); outline:none;
+.date-trigger{
+  display:inline-flex; align-items:center; gap:8px; min-height:37px; min-width:0;
+  padding:6px 10px; border:1px solid var(--border-strong); border-radius:8px;
+  background:var(--surface); color:var(--ink); font-size:13px; font-variant-numeric:tabular-nums;
+  cursor:pointer; text-align:left;
 }
-.month-input{width:132px}
+.date-trigger svg{color:var(--ink-2)}
+.date-trigger span{white-space:nowrap}
+.date-trigger[data-empty] span{color:var(--ink-2)}
+.date-trigger:hover,.date-trigger[aria-expanded="true"]{border-color:var(--select-checked)}
+.date-trigger:focus-visible,.date-pop button:focus-visible{outline:2px solid var(--select-checked); outline-offset:-2px}
+@media (max-width:360px){
+  .date-trigger{gap:5px; padding-inline:6px; font-size:12px}
+}
+.date-pop{
+  position:fixed; z-index:110; width:min(302px,calc(100vw - 16px)); max-height:calc(100dvh - 16px);
+  overflow:auto; padding:10px; border:1px solid var(--border-strong); border-radius:8px;
+  background:var(--surface); color:var(--ink); box-shadow:var(--shadow-lg);
+}
+.date-head,.date-actions{display:flex; align-items:center; justify-content:space-between; gap:6px}
+.date-head button,.date-actions button{border-radius:6px; min-height:34px; padding:4px 8px; cursor:pointer}
+.date-head .icon-btn{width:34px; height:34px}
+.date-head .date-title{display:flex; align-items:center; gap:4px; font-size:14px; font-weight:650}
+.date-head button:hover,.date-actions button:hover,.date-grid button:hover{background:var(--select-hover)}
+.date-week,.date-grid{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px}
+.date-week{margin:5px 0 2px; text-align:center; color:var(--ink-2); font-size:12px; line-height:24px}
+.date-grid button{height:34px; min-width:0; border-radius:6px; font-size:13px; cursor:pointer}
+.date-grid.months{grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:6px}
+.date-grid.months button{height:39px}
+.date-grid button[data-outside]{color:var(--ink-2)}
+.date-grid button[aria-current]{box-shadow:inset 0 0 0 1px var(--select-checked); color:var(--select-checked)}
+.date-grid button[aria-pressed="true"]{background:var(--select-checked-bg); color:var(--select-checked); font-weight:700}
+.date-actions{justify-content:flex-end; border-top:1px solid var(--border); margin-top:8px; padding-top:5px}
+.date-actions button{font-size:13px; color:var(--select-checked); font-weight:600}
+#plan-dates:not([hidden]){display:flex; flex-wrap:wrap; gap:8px}
 .range-row{display:flex; align-items:center; gap:8px; flex-wrap:wrap; width:100%; padding-top:12px; margin-top:2px; border-top:1px dashed var(--border)}
 .range-row .lbl{font-size:12.5px; color:var(--ink-3)}
 .range-row .tilde{color:var(--ink-3)}
@@ -323,14 +365,29 @@ html.dark .chip.project{color:hsl(var(--ph) 85% 70%)}
 .history-row .check input{flex-shrink:0}
 .history-row .modal-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .modal .modal-foot{flex-wrap:wrap}
-#versions-panel .btn-row{margin-top:10px}
-#versions-panel select{width:auto;padding:5px 8px}
 #versions-panel,.modal-body,.data-status{overflow-wrap:anywhere}
 #plan-panel{overflow-wrap:anywhere}
-#plan-panel .btn-row{margin-top:12px;gap:10px}
-#plan-panel select{width:auto;padding:5px 8px}
-#plan-panel details{margin-top:12px;font-size:13px;color:var(--ink-2)}
-#plan-panel summary{cursor:pointer}
+@supports (appearance: base-select){
+  select,select::picker(select){appearance:base-select}
+  select{align-items:center; gap:8px; min-width:0; cursor:pointer}
+  .field select{display:flex}
+  select:disabled{cursor:not-allowed}
+  select::picker-icon{color:var(--ink-2); font-size:12px}
+  select::picker(select){
+    margin-block:6px; max-height:min(280px,45dvh); max-width:calc(100dvw - 24px); overflow:auto;
+    padding:5px; border:1px solid var(--border); border-radius:8px;
+    background:var(--surface); color:var(--ink); box-shadow:var(--shadow-lg);
+  }
+  :is(#f-category,#m-category,#filter-category)::picker(select){scrollbar-width:none}
+  select option{
+    gap:10px; min-height:42px; padding:8px 10px; border-radius:5px;
+    white-space:normal; overflow-wrap:anywhere;
+  }
+  select option:not(:disabled):hover,select option:focus-visible{background:var(--select-hover)}
+  select option:checked{background:var(--select-checked-bg); color:var(--select-checked)}
+  select option:focus-visible{outline:2px solid var(--select-checked); outline-offset:-2px}
+  select option::checkmark{order:1; margin-inline-start:auto; flex-shrink:0}
+}
 .ai-fields{display:grid; grid-template-columns:1fr; gap:12px; margin-top:14px}
 .ai-fields .row2{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px}
 .ai-fields .field{min-width:0}
@@ -342,10 +399,70 @@ html.dark .chip.project{color:hsl(var(--ph) 85% 70%)}
 .ai-fields .model-list[hidden]{display:none}
 .ai-service{display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px}
 .ai-service .hint{margin:0; flex:1; min-width:150px; overflow-wrap:anywhere}
-.danger-zone{border:1px dashed var(--border-strong); border-radius:var(--radius-sm); padding:14px 16px; margin-top:16px; display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap}
-.danger-zone strong{font-size:13.5px; color:var(--danger)}
-.about-list{display:flex; flex-direction:column; gap:10px; font-size:13px; color:var(--ink-2); line-height:1.7}
-.about-list li{margin-left:-18px}
+.manage-head{margin-bottom:14px}
+.manage-nav{display:flex; gap:4px 14px; flex-wrap:wrap; border-bottom:1px solid var(--border-strong); margin-bottom:8px}
+.manage-nav button{display:flex; justify-content:center; align-items:center; gap:7px; padding:8px 5px; min-height:40px; border-bottom:2px solid transparent; color:var(--ink-2); white-space:nowrap}
+.manage-nav button:hover{color:var(--ink)}
+.manage-nav button[aria-current="page"]{color:var(--accent); border-bottom-color:var(--accent); font-weight:600}
+.manage-section{padding:19px 0; min-width:0}
+.manage-section+.manage-section{border-top:1px solid var(--border)}
+.manage-section h2{display:flex; align-items:center; gap:8px}
+.manage-section>h2{margin-bottom:12px}
+.manage-section>.btn-row+.btn-row{margin-top:9px}
+.manage-section .data-status{overflow-wrap:anywhere}
+.manage-form{display:grid; gap:14px}
+.manage-form .row2{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px}
+.manage-form input{min-height:40px}
+.manage-form .hint{margin-top:0}
+.manage-meta{color:var(--ink-2); font-size:12px; padding-top:10px}
+.account-layout .btn{min-height:36px; padding-inline:12px}
+.account-identity{display:flex; align-items:center; gap:14px; padding:18px 0 8px; min-width:0}
+.account-identity .avatar{width:48px; height:48px; font-size:19px}
+.account-identity strong,.account-id code{overflow-wrap:anywhere}
+.account-identity strong{font-size:16px}
+.account-id{display:flex; align-items:center; gap:8px; margin-top:2px; color:var(--ink-2); font-size:12px}
+.account-controls{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap}
+.manage-workspace .manage-section{padding:23px 0}
+.manage-workspace .manage-section>h2{margin-bottom:14px}
+.manage-workspace .btn{min-height:36px; white-space:normal; text-align:center}
+.manage-workspace .hint{color:var(--ink-2); overflow-wrap:anywhere}
+.manage-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px}
+.manage-grid>*{min-width:0; align-content:start}
+.manage-grid>*+*{border-inline-start:1px solid var(--border); padding-inline-start:22px}
+.manage-grid h3{font-size:13px; margin-bottom:10px}
+.manage-grid .btn-row+.btn-row{margin-top:8px}
+.manage-grid select{width:auto; min-height:35px; padding:5px 9px}
+.manage-status-bar{
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px;
+  min-height:48px; padding:10px 12px; margin-bottom:17px;
+  background:var(--surface-2); border-radius:8px; overflow-wrap:anywhere;
+}
+.manage-status-bar .data-status{margin:0; flex-wrap:wrap}
+.manage-status-bar .ds-dot{flex-shrink:0}
+#ds-status{display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline}
+#ds-reconnect{grid-column:2; justify-self:start}
+#file-controls{display:grid; grid-template-columns:repeat(2,minmax(0,max-content)); justify-content:start}
+.manage-setting{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; min-height:38px}
+.manage-setting+.manage-setting{margin-top:4px}
+.manage-setting .check{min-height:32px}
+.manage-setting .check input{margin:0; flex-shrink:0}
+.manage-range{margin-top:8px; padding-top:8px; border-top:1px solid var(--border)}
+.manage-range .link{text-align:end; padding:5px 0; overflow-wrap:anywhere}
+.manage-grid .danger-heading{color:var(--danger)}
+.link-direction,.link-direction span{display:flex; align-items:center; gap:8px}
+.link-direction{font-weight:600}
+.link-direction svg{color:var(--accent)}
+.link-toolbar{margin-bottom:14px}
+.link-toolbar .link-secondary{margin-inline-start:auto}
+#plan-panel details{color:var(--ink-2); font-size:13px}
+#plan-panel summary{cursor:pointer; padding:3px 0}
+@media (max-width:680px){
+  .manage-grid{grid-template-columns:minmax(0,1fr); gap:16px}
+  .manage-grid>*+*{border-inline-start:0; padding-inline-start:0; border-top:1px solid var(--border); padding-top:16px}
+  .link-toolbar .link-secondary{margin-inline-start:0}
+}
+.manage-section .danger-heading{color:var(--danger)}
+.manage-nav button:focus-visible,.user-row:focus-visible,.switch:has(input:focus-visible){outline:2px solid var(--accent); outline-offset:2px}
 .kbd{background:var(--surface-2); border:1px solid var(--border-strong); border-radius:5px; padding:1px 6px; font-size:12px}
 
 /* ---------- banner ---------- */
@@ -402,7 +519,7 @@ html.dark .toast{background:var(--surface-3); color:var(--ink); border:1px solid
   .nav{flex-direction:row; flex:1; overflow-x:auto}
   .nav-item{padding:8px 10px; font-size:13px; white-space:nowrap}
   .sidebar-foot{border:none; padding:0; flex-direction:row; align-items:center}
-  .user-row span:last-child{display:none}
+  .user-row #user-name,.user-row>svg{display:none}
   .main{padding:18px 16px 40px}
   .form-grid{grid-template-columns:1fr 1fr}
   .modal .form-grid{grid-template-columns:1fr 1fr}
@@ -417,7 +534,9 @@ html.dark .toast{background:var(--surface-3); color:var(--ink); border:1px solid
 }
 @media (max-width:560px){
   .form-grid{grid-template-columns:1fr}
-  .ai-fields .row2{grid-template-columns:1fr}
+  .ai-fields .row2,.manage-form .row2{grid-template-columns:1fr}
+  .manage-nav{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:0}
+  .manage-nav button{flex-direction:column; gap:4px; padding:6px 1px; font-size:12px}
   .filter-fields{flex-direction:column}
   .filter-fields select{max-width:none}
 }
@@ -479,7 +598,7 @@ html.dark .toast{background:var(--surface-3); color:var(--ink); border:1px solid
       <button class="nav-item" data-view="settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><circle cx="9" cy="7" r="2.4"/><path d="M4 17h16"/><circle cx="15" cy="17" r="2.4"/></svg><span>设置</span></button>
     </nav>
     <div class="sidebar-foot">
-      <div class="user-row"><span class="avatar" id="user-avatar">·</span><span id="user-name">—</span></div>
+      <button class="user-row" id="account-entry" title="账号管理" aria-label="账号管理"><span class="avatar" id="user-avatar">·</span><span id="user-name">—</span></button>
       <div class="foot-actions">
         <button class="icon-btn" id="theme-btn" title="切换主题"></button>
         <button class="icon-btn" id="logout-btn" title="退出登录"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
@@ -494,7 +613,7 @@ html.dark .toast{background:var(--surface-3); color:var(--ink); border:1px solid
 </div>
 
 <div id="modal-root"></div>
-<div id="toast-root" class="toast-root"></div>
+<div id="toast-root" class="toast-root" aria-live="polite"></div>
 <input type="file" id="import-file" accept=".json,application/json" hidden>
 
 <script id="app-js">
@@ -513,7 +632,13 @@ function hue(str){
   for(const ch of String(str)) h = (h * 31 + ch.codePointAt(0)) % 360;
   return h;
 }
+function isDailyNote(e){
+  return e.kind === 'note' || (e.kind == null && e.source === 'workPlan' &&
+    e.sourceLogId && e.sourceLogId === e.sourceTaskId && (e.planValues?.category ?? e.category) === '每日小记');
+}
+function workEntries(entries){ return entries.filter(e => !isDailyNote(e)); }
 function recordSeconds(e){
+  if(isDailyNote(e)) return 0;
   if(e.source === 'workPlan' && Number.isSafeInteger(e.durationSeconds) && !e.manualFields?.includes('hours')) return e.durationSeconds;
   return Math.round((Number(e.hours) || 0) * 3600);
 }
@@ -560,11 +685,15 @@ const ICONS = {
   undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   chevL:'<path d="M15 18l-6-6 6-6"/>',
   chevR:'<path d="M9 18l6-6-6-6"/>',
+  chevD:'<path d="m6 9 6 6 6-6"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
   sparkles:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/>',
   file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
   download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
   upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/>',
   link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  arrowRight:'<path d="M5 12h14m-7-7 7 7-7 7"/>',
   check:'<path d="M20 6L9 17l-5-5"/>',
   x:'<path d="M18 6L6 18M6 6l12 12"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -578,7 +707,7 @@ function icon(name, size=15){
 const LS_KEY = 'gongji_blob_v1';
 const THEME_KEY = 'gongji_theme';
 const CATEGORIES = ['开发','BUG 修复','需求分析','代码评审','调试','测试','发布部署','运维支持','性能优化','会议','文档','学习','其他'];
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '2.1.0';
 const fsSupported = typeof window.showSaveFilePicker === 'function';
 
 let blob = null;
@@ -589,6 +718,7 @@ let dailyFilter = { range:'today', project:'', category:'', q:'' };
 let weekOffset = 0, weekMode = 'week', customRange = null;
 let monthY = null, monthM = null, monthMode = 'detail';
 let weekAI = null, monthAI = null;
+let aiDraft = null;
 let fileHandle = null, fileConnected = false;
 let fileOwner = null, fileTask = Promise.resolve(), lastFileSyncAt = 0, fileLegacy = false;
 let backupBannerDismissed = false;
@@ -953,7 +1083,6 @@ async function bindNewFile(){
     await idbSet('fileHandle:' + currentUser, handle);
     fileHandle = handle; fileOwner = currentUser; fileConnected = true;
     const written = await writeToFileNow();
-    if(view === 'settings') renderSettings();
     if(!written) return;
     clearBanner();
     toast('个人 JSON 已绑定，账号、记录、分类、配置和草稿都会保存到这个文件', 'success');
@@ -994,7 +1123,6 @@ async function bindExistingFile(){
     fileHandle = handle; fileOwner = currentUser; fileConnected = true;
     saveLS(); applyTheme(); refreshApp();
     const written = await writeToFileNow();
-    if(view === 'settings') renderSettings();
     if(!written) return;
     clearBanner();
     toast('用户数据 JSON 绑定成功', 'success');
@@ -1013,7 +1141,6 @@ async function unbindFile(){
   refreshFileBanner();
   toast('已断开 JSON 文件绑定；后续修改只保存在浏览器本地', 'info');
   updateDataStatus();
-  if(view === 'settings') renderSettings();
 }
 async function reconnectFile(){
   if(!fileHandle) return;
@@ -1025,7 +1152,7 @@ async function reconnectFile(){
       clearBanner();
       toast('数据文件已重新连接', 'success');
       updateDataStatus();
-      if(view !== 'settings') renderView();
+      refreshApp();
     }else{
       fileConnected = false;
       updateDataStatus();
@@ -1130,7 +1257,7 @@ function normalizeImportData(input){
 // 跨账号只复制工作字段，不复用旧账号的配置、联动引用或文件句柄。
 function transferFields(row,draft=false){
   const out = {};
-  for(const field of ['date','project','category','content','status']){
+  for(const field of ['date','project','category','content','status','remark']){
     out[field] = typeof row[field] === 'string' ? row[field] : '';
   }
   if(draft){
@@ -1138,13 +1265,24 @@ function transferFields(row,draft=false){
     out.rememberCategory = !!row.rememberCategory;
     out.hours = String(row.hours ?? '');
   }else{
-    if(!/^\d{4}-\d\d-\d\d$/.test(out.date) || fmtDate(parseDate(out.date)) !== out.date || !out.content.trim()) throw new Error('存在日期或内容无效的工作记录，请检查源文件');
+    if(!/^\d{4}-\d\d-\d\d$/.test(out.date) || fmtDate(parseDate(out.date)) !== out.date ||
+       !(out.content.trim() || row.source === 'workPlan' && [out.remark,row.output,row.blocker,row.next].some(planText))){
+      throw new Error('存在日期或内容无效的工作记录，请检查源文件');
+    }
     out.hours = Number.isFinite(row.hours) ? row.hours : null;
     out.createdAt = Number.isFinite(row.createdAt) ? row.createdAt : Date.now();
     out.updatedAt = Date.now();
     if(row.source === 'workPlan'){
       out.hours = recordSeconds(row) / 3600;
-      if(Number.isFinite(row.progress)) out.progress = row.progress;
+      if(!isDailyNote(row) && Number.isFinite(row.progress)) out.progress = row.progress;
+    }
+    if(isDailyNote(row)) Object.assign(out, {kind:'note', project:'', category:'每日小记', hours:null, status:''});
+    else{
+      if(typeof row.taskTitle === 'string') out.taskTitle = row.taskTitle;
+      for(const key of ['output','blocker','next']){
+        if(typeof row[key] === 'string') out[key] = row[key];
+      }
+      if(Array.isArray(row.sessions) && validPlanSessions(row.sessions)) out.sessions = row.sessions.map(s => ({...s}));
     }
   }
   return out;
@@ -1205,7 +1343,8 @@ async function previewTransfer(event){
           blob.settings.users[owner] = target;
           blob.records[owner] = myRecords().concat(added);
           if(!commit()){ blob = before; return; }
-          closeModal(); renderSettings();
+          closeModal();
+          if(view === 'data') renderDataPage();
           toast(`迁移完成：新增 ${added.length} 条工作记录`,'success');
         });
       };
@@ -1337,7 +1476,7 @@ function setTheme(t){
   applyTheme();
   persistUserState();
   updateThemeBtn();
-  if(view === 'settings') renderSettings();
+  updateThemeOptions();
 }
 function cycleTheme(){
   const order = ['auto','light','dark'];
@@ -1435,7 +1574,7 @@ function saveIdentity(key,acc,changes,reset=false){
     blob.accounts[key] = acc;
     throw new Error('账号更新失败，已保留原账号');
   }
-  if(!reset){ updateChrome(); if(view === 'settings') renderSettings(); }
+  if(!reset){ updateChrome(); if(view === 'account') renderAccountPage(); }
 }
 function downloadText(filename,text){
   const a = document.createElement('a');
@@ -1585,6 +1724,8 @@ async function logout(){
 function showAuth(){
   stopPlanLink();
   versionState = null;
+  aiDraft = null;
+  $('#view-root').replaceChildren();
   $('#app-shell').classList.add('hidden');
   $('#auth-screen').classList.remove('hidden');
   const hasAccounts = Object.keys(blob.accounts).length > 0;
@@ -1624,10 +1765,156 @@ function toast(msg, type='info'){
   $('#toast-root').appendChild(t);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, 2600);
 }
+function dateField(id, label, value='', kind='date', optional=false){
+  return `<input hidden type="${kind}" id="${id}" value="${esc(value)}">
+    <button type="button" class="date-trigger" id="${id}-trigger" data-date-field="${id}"
+      data-label="${label}" ${optional ? 'data-optional' : ''} aria-label="${label}：${esc(value || '不限')}"
+      aria-haspopup="dialog" aria-expanded="false" ${value ? '' : 'data-empty'}>
+      ${icon('calendar',16)}<span>${esc(value || '不限')}</span>
+    </button>`;
+}
+function updateDateField(input){
+  const trigger = $('#' + input.id + '-trigger');
+  if(!trigger) return;
+  const text = input.value || (trigger.hasAttribute('data-optional') ? '不限' : '请选择');
+  $('span',trigger).textContent = text;
+  trigger.setAttribute('aria-label', `${trigger.dataset.label}：${text}`);
+  trigger.toggleAttribute('data-empty', !input.value);
+}
+let datePicker = null;
+function closeDatePicker(restoreFocus=false){
+  if(!datePicker) return;
+  const {panel, trigger} = datePicker;
+  datePicker = null;
+  panel.remove();
+  trigger.setAttribute('aria-expanded','false');
+  trigger.removeAttribute('aria-controls');
+  if(restoreFocus) trigger.focus({preventScroll:true});
+}
+function positionDatePicker(){
+  if(!datePicker) return;
+  const {panel, trigger} = datePicker;
+  if(!trigger.isConnected || !trigger.getClientRects().length){ closeDatePicker(); return; }
+  const rect = trigger.getBoundingClientRect();
+  const width = document.documentElement.clientWidth, height = window.innerHeight;
+  if(rect.bottom <= 0 || rect.top >= height){ closeDatePicker(); return; }
+  const gap = 6, inset = 8;
+  const below = rect.bottom + gap;
+  const above = rect.top - panel.offsetHeight - gap;
+  const top = below + panel.offsetHeight <= height - inset ? below : above;
+  panel.style.left = Math.max(inset, Math.min(rect.left, width - panel.offsetWidth - inset)) + 'px';
+  panel.style.top = Math.max(inset, Math.min(top, height - panel.offsetHeight - inset)) + 'px';
+}
+function openDatePicker(trigger){
+  const wasOpen = datePicker?.trigger === trigger;
+  closeDatePicker();
+  if(wasOpen) return;
+  const input = $('#' + trigger.dataset.dateField);
+  const isMonth = input.type === 'month';
+  const selected = input.value;
+  const today = todayStr();
+  const panel = document.createElement('div');
+  panel.className = 'date-pop';
+  panel.id = 'date-picker';
+  panel.setAttribute('role','dialog');
+  panel.setAttribute('aria-label', trigger.dataset.label);
+  document.body.append(panel);
+  trigger.setAttribute('aria-expanded','true');
+  trigger.setAttribute('aria-controls',panel.id);
+  datePicker = {panel,trigger};
+
+  let showMonths = isMonth;
+  let cursor = parseDate(selected && /^\d{4}-/.test(selected) ? selected + (isMonth ? '-01' : '') : today);
+  const monthKey = date => fmtDate(date).slice(0,7);
+  const commit = value => {
+    closeDatePicker(true);
+    if(value === input.value) return;
+    input.value = value;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+    if(!trigger.isConnected && document.activeElement === document.body) $('#' + trigger.id)?.focus({preventScroll:true});
+  };
+  const shift = (months, date=cursor) => {
+    const target = new Date(date.getFullYear(), date.getMonth() + months, 1);
+    target.setDate(Math.min(date.getDate(),new Date(target.getFullYear(), target.getMonth()+1, 0).getDate()));
+    return target;
+  };
+  const draw = (focus='[data-value][tabindex="0"]') => {
+    const y = cursor.getFullYear(), m = cursor.getMonth();
+    const first = new Date(y,m,1);
+    const start = addDays(first, -((first.getDay()+6)%7));
+    const cells = Array.from({length:showMonths ? 12 : 42}, (_,i) => {
+      const date = showMonths ? new Date(y,i,1) : addDays(start,i);
+      const value = showMonths ? monthKey(date) : fmtDate(date);
+      const isSelected = value === (showMonths ? selected.slice(0,7) : selected);
+      const current = value === (showMonths ? today.slice(0,7) : today);
+      const active = value === (showMonths ? monthKey(cursor) : fmtDate(cursor));
+      const text = showMonths ? `${i+1}月` : date.getDate();
+      const label = showMonths ? `${y}年${i+1}月` : value;
+      return `<button type="button" data-value="${value}" aria-label="${label}" aria-pressed="${isSelected}"
+        ${current ? `aria-current="${showMonths ? 'true' : 'date'}"` : ''}
+        ${!showMonths && date.getMonth() !== m ? 'data-outside' : ''} tabindex="${active ? 0 : -1}">${text}</button>`;
+    }).join('');
+    const unit = showMonths ? '年' : '月';
+    panel.innerHTML = `<div class="date-head">
+      <button type="button" class="icon-btn" data-date-action="prev" title="上一${unit}" aria-label="上一${unit}">${icon('chevL',16)}</button>
+      ${isMonth ? `<strong aria-live="polite">${y}年</strong>` : `<button type="button" class="date-title" data-date-action="mode"
+        aria-label="${showMonths ? `${y}年，返回选日期` : `${y}年${m+1}月，切换月份`}">${y}年${showMonths ? '' : `${m+1}月`}${icon('chevD',14)}</button>`}
+      <button type="button" class="icon-btn" data-date-action="next" title="下一${unit}" aria-label="下一${unit}">${icon('chevR',16)}</button>
+    </div>
+    ${showMonths ? '' : `<div class="date-week" aria-hidden="true">${[...'一二三四五六日'].map(day => `<span>${day}</span>`).join('')}</div>`}
+    <div class="date-grid${showMonths ? ' months' : ''}" role="group" aria-label="${y}年${showMonths ? '' : `${m+1}月`}">${cells}</div>
+    <div class="date-actions">
+      ${isMonth ? '' : `<button type="button" data-date-action="clear">${trigger.hasAttribute('data-optional') ? '不限' : '清除'}</button>`}
+      <button type="button" data-date-action="today">${isMonth ? '本月' : '今天'}</button>
+    </div>`;
+    positionDatePicker();
+    $(focus,panel)?.focus({preventScroll:true});
+  };
+  const move = (date, focus) => {
+    if(date.getFullYear() < 1000 || date.getFullYear() > 9999) return;
+    cursor = date;
+    draw(focus);
+  };
+  panel.addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if(!button) return;
+    const {value,dateAction} = button.dataset;
+    if(value){
+      if(showMonths && !isMonth){
+        showMonths = false;
+        move(shift(+value.slice(5,7) - cursor.getMonth() - 1));
+      }else commit(value);
+    }else if(dateAction === 'clear') commit('');
+    else if(dateAction === 'today') commit(isMonth ? today.slice(0,7) : today);
+    else if(dateAction === 'mode'){ showMonths = !showMonths; draw(); }
+    else if(dateAction === 'prev' || dateAction === 'next'){
+      move(shift((dateAction === 'prev' ? -1 : 1) * (showMonths ? 12 : 1)),`[data-date-action="${dateAction}"]`);
+    }
+  });
+  panel.addEventListener('keydown', e => {
+    if(e.key === 'Tab'){
+      const buttons = $$('button:not([tabindex="-1"])',panel);
+      if(e.target === (e.shiftKey ? buttons[0] : buttons.at(-1))) closeDatePicker(true);
+      return;
+    }
+    if(!e.target.dataset.value) return;
+    const steps = {ArrowLeft:-1,ArrowRight:1,ArrowUp:showMonths ? -3 : -7,ArrowDown:showMonths ? 3 : 7};
+    if(e.key in steps){
+      e.preventDefault();
+      move(showMonths ? shift(steps[e.key]) : addDays(cursor,steps[e.key]));
+    }else if(e.key === 'PageUp' || e.key === 'PageDown'){
+      e.preventDefault();
+      move(shift((e.key === 'PageUp' ? -1 : 1) * (showMonths || e.shiftKey ? 12 : 1)));
+    }
+  });
+  draw();
+}
 function openModal(html, dismissable=true){
+  closeDatePicker();
   $('#modal-root').innerHTML = `<div class="overlay" data-dismiss="${dismissable ? 1 : 0}"><div class="modal">${html}</div></div>`;
 }
-function closeModal(){ $('#modal-root').innerHTML = ''; }
+function closeModal(){ closeDatePicker(); $('#modal-root').innerHTML = ''; }
 function confirmModal({ title, body='', danger=false, okText='确认', cancelText='取消', requireText=null, onOk }){
   openModal(`
     <div class="modal-head"><h3>${esc(title)}</h3></div>
@@ -1697,8 +1984,8 @@ function wireSeg(id){
     $$('button', el).forEach(x => x.classList.toggle('active', x === b));
   });
 }
-function copyText(t){
-  const ok = () => toast('已复制到剪贴板，可直接粘贴到 PPT / 文档', 'success');
+function copyText(t, message = '已复制到剪贴板，可直接粘贴到 PPT / 文档'){
+  const ok = () => toast(message, 'success');
   const fallback = () => {
     const ta = document.createElement('textarea');
     ta.value = t;
@@ -1717,7 +2004,7 @@ function copyText(t){
 /* ========== 记录视图 ========== */
 function categoryNames(includeRecords = false){
   const names = [...CATEGORIES.filter(name => name !== '其他'), ...currentSettings().categories];
-  if(includeRecords) names.push(...myRecords().map(record => record.category));
+  if(includeRecords) names.push(...myRecords().map(record => isDailyNote(record) ? '每日小记' : record.category));
   return Array.from(new Set(names.filter(name => typeof name === 'string' && name.trim()).map(name => name.trim()))).filter(name => name !== '其他').concat('其他');
 }
 function categoryOptions(selected = CATEGORIES[0], includeRecords = false){
@@ -1751,7 +2038,7 @@ function rememberCategory(prefix, name){
   if(!settings.categories.includes(name)){ settings.categories.push(name); touchSettings(); }
 }
 function projectsOf(list){
-  return Array.from(new Set(list.map(e => e.project || '未分类'))).sort();
+  return Array.from(new Set(workEntries(list).map(e => e.project || '未分类'))).sort();
 }
 function inRange(e, start, end){
   return e.date >= fmtDate(start) && e.date <= fmtDate(end);
@@ -1768,11 +2055,11 @@ function filteredRecords(){
     const [s, e] = thisMonthRange();
     list = list.filter(x => inRange(x, s, e));
   }
-  if(dailyFilter.project) list = list.filter(x => (x.project || '未分类') === dailyFilter.project);
-  if(dailyFilter.category) list = list.filter(x => x.category === dailyFilter.category);
+  if(dailyFilter.project) list = workEntries(list).filter(x => (x.project || '未分类') === dailyFilter.project);
+  if(dailyFilter.category) list = list.filter(x => (isDailyNote(x) ? '每日小记' : x.category) === dailyFilter.category);
   if(dailyFilter.q){
     const q = dailyFilter.q.toLowerCase();
-    list = list.filter(x => (x.content + '\n' + (x.project || '')).toLowerCase().includes(q));
+    list = list.filter(x => [x.taskTitle,x.content,x.remark,x.output,x.blocker,x.next,x.project].join('\n').toLowerCase().includes(q));
   }
   return list;
 }
@@ -1793,30 +2080,60 @@ function currentMonth(){
   if(monthY == null){ const n = new Date(); monthY = n.getFullYear(); monthM = n.getMonth() + 1; }
   return [new Date(monthY, monthM - 1, 1), new Date(monthY, monthM, 0)];
 }
+function elapsedLabel(seconds){
+  const h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60, s = seconds % 60;
+  return [h && `${h}小时`, m && `${m}分钟`, s && `${s}秒`].filter(Boolean).join(' ');
+}
+function sessionClock(stamp, day){
+  const d = new Date(stamp);
+  const time = [d.getHours(),d.getMinutes(),d.getSeconds()].map(x => String(x).padStart(2,'0'));
+  if(!d.getSeconds()) time.pop();
+  return `${fmtDate(d) === day ? '' : fmtDate(d) + ' '}${time.join(':')}`;
+}
+function entryTiming(e){
+  if(isDailyNote(e)) return '';
+  const sessions = e.sessions;
+  if(!sessions?.length || !validPlanSessions(sessions)){
+    return e.source === 'workPlan' ? '<div class="entry-sessions muted-sm">无计时明细</div>' : '';
+  }
+  return `<div class="entry-sessions"><h4>实际时段 · ${sessions.length} 段</h4><ul>${sessions.map(s =>
+    `<li><span>开始 ${sessionClock(s.startAt, e.date)}</span><span>${planEndReasons[s.endReason]} ${sessionClock(s.endAt, e.date)}</span></li>`
+  ).join('')}</ul></div>`;
+}
 function entryCard(e){
+  const note = isDailyNote(e), title = !note && typeof e.taskTitle === 'string' ? e.taskTitle.trim() : '';
+  const text = String(e.content ?? '');
+  const details = note ? [] : [['备注',e.remark],['成果',e.output],['阻碍',e.blocker],['下一步',e.next]].filter(([,value]) => value);
+  const seconds = recordSeconds(e);
   return `<article class="entry" data-id="${esc(e.id)}">
     <div class="entry-meta">
-      <span class="chip project" style="--ph:${hue(e.project || '未分类')}">${esc(e.project || '未分类')}</span>
-      <span class="chip">${esc(e.category || '其他')}</span>
-      <span class="pill ${e.status === '已完成' ? 'ok' : 'doing'}">${esc(e.status || '已完成')}</span>
-      ${e.source === 'workPlan' ? `<span class="chip">${icon('link', 12)}工作计划 · ${esc(e.progress)}%</span>` : ''}
-      ${recordSeconds(e) ? `<span class="chip hours">${icon('clock', 12)}${e.hours ? esc(e.hours) + 'h' : recordSeconds(e) + ' 秒'}</span>` : ''}
+      ${note ? '<span class="chip">每日小记</span>' : `
+        <span class="chip project" style="--ph:${hue(e.project || '未分类')}">${esc(e.project || '未分类')}</span>
+        <span class="chip">${esc(e.category || '其他')}</span>
+        <span class="pill ${e.status === '已完成' ? 'ok' : 'doing'}">${esc(e.status || '已完成')}</span>`}
+      ${e.source === 'workPlan' ? `<span class="chip">${icon('link', 12)}工作计划${note ? '' : ` · ${esc(e.progress)}%`}</span>` : ''}
+      ${seconds ? `<span class="chip hours">${icon('clock', 12)}${e.source === 'workPlan' && !e.manualFields?.includes('hours')
+        ? elapsedLabel(seconds) : e.hours ? esc(e.hours) + 'h' : elapsedLabel(seconds)}</span>` : ''}
       <span class="entry-actions">
         <button class="icon-btn" data-act="edit" title="编辑">${icon('edit', 15)}</button>
         <button class="icon-btn danger" data-act="del" title="删除">${icon('trash', 15)}</button>
       </span>
     </div>
-    <p class="entry-text">${esc(e.content)}</p>
+    ${title ? `<h3 class="entry-title">${esc(title)}</h3>` : ''}
+    ${text ? `<p class="entry-text">${esc(text)}</p>` : ''}
+    ${details.length ? `<dl class="entry-detail">${details.map(([label,value]) => `<dt>${label}</dt><dd>${esc(value)}</dd>`).join('')}</dl>` : ''}
+    ${entryTiming(e)}
   </article>`;
 }
 function buildDaily(){
+  closeDatePicker();
   const recs = myRecords();
   const names = projectsOf(recs);
   $('#view-root').innerHTML = `
     <div class="view-head"><div><h1>工作记录</h1><p class="sub">${dateLine(new Date())}</p></div></div>
     <section class="card" id="daily-form">
       <div class="form-grid">
-        <label class="field"><span>日期</span><input type="date" id="f-date" value="${todayStr()}"></label>
+        <div class="field"><span>日期</span>${dateField('f-date','日期',todayStr())}</div>
         <label class="field"><span>项目 / 模块</span><input id="f-project" list="project-list" placeholder="如：XX平台驱动开发"><datalist id="project-list">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
         <label class="field"><span>分类</span><select id="f-category">${categoryOptions()}</select></label>
         <label class="field"><span>耗时（小时）</span><input id="f-hours" type="number" min="0" step="0.5" placeholder="可选"></label>
@@ -1824,6 +2141,7 @@ function buildDaily(){
       ${customCategoryHtml('f')}
       <div class="status-row"><span>状态</span>${segHtml('f-status', ['已完成','进行中'], '已完成')}</div>
       <label class="field"><span>今天做了什么</span><textarea id="f-content" rows="3" placeholder="记录完成的工作、遇到的问题、结论……（Ctrl + Enter 保存）"></textarea></label>
+      <label class="field entry-remark-input"><span>备注（可选）</span><input id="f-remark"></label>
       <div class="form-foot"><button class="btn primary" id="btn-add">${icon('check')}保存记录</button></div>
     </section>
     <div class="stats-row" id="daily-stats"></div>
@@ -1832,7 +2150,7 @@ function buildDaily(){
         ${[['all','全部'],['today','今天'],['week','本周'],['month','本月']].map(([v, l]) => `<button data-range="${v}" class="${dailyFilter.range === v ? 'active' : ''}">${l}</button>`).join('')}
       </div>
       <div class="filter-fields">
-        <div class="search-box">${icon('search', 15)}<input id="filter-q" value="${esc(dailyFilter.q)}" placeholder="搜索内容或项目"></div>
+        <div class="search-box">${icon('search', 15)}<input id="filter-q" value="${esc(dailyFilter.q)}" placeholder="搜索标题、内容或项目"></div>
         <select id="filter-project"><option value="">全部项目</option>${names.map(n => `<option value="${esc(n)}" ${dailyFilter.project === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
         <select id="filter-category"><option value="">全部分类</option>${categoryOptions(dailyFilter.category, true)}</select>
       </div>
@@ -1844,7 +2162,7 @@ function buildDaily(){
   $('#btn-add').onclick = addEntry;
   $('#f-content').addEventListener('keydown', e => { if(e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addEntry(); });
   $('#f-content').addEventListener('input', () => { autoGrow($('#f-content')); saveDailyDraft(); });
-  ['f-date','f-project','f-category','f-hours'].forEach(id => {
+  ['f-date','f-project','f-category','f-hours','f-remark'].forEach(id => {
     const el = $('#' + id);
     if(el) el.addEventListener('input', saveDailyDraft);
     if(el) el.addEventListener('change', saveDailyDraft);
@@ -1885,7 +2203,7 @@ function refreshProjectOptions(){
 function renderDailyStats(){
   const el = $('#daily-stats');
   if(!el) return;
-  const recs = myRecords();
+  const recs = workEntries(myRecords());
   const t = todayStr();
   const [ws, we] = thisWeekRange();
   const week = recs.filter(e => inRange(e, ws, we)).length;
@@ -1911,9 +2229,12 @@ function renderDailyList(){
   const keys = Array.from(map.keys()).sort().reverse();
   el.innerHTML = keys.map(d => {
     const items = map.get(d).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    const work = workEntries(items), notes = items.filter(isDailyNote);
     return `<div class="date-group">
-      <div class="date-head"><strong>${dateLabel(d)}</strong><span>${d} 周${WD_CN[parseDate(d).getDay()]} · ${items.length} 条</span></div>
-      ${items.map(entryCard).join('')}
+      <div class="date-head"><strong>${dateLabel(d)}</strong><span>${d} 周${WD_CN[parseDate(d).getDay()]} · ${[
+        work.length ? `${work.length} 条记录` : '', notes.length ? `${notes.length} 条小记` : ''
+      ].filter(Boolean).join(' · ')}</span></div>
+      ${work.concat(notes).map(entryCard).join('')}
     </div>`;
   }).join('');
 }
@@ -1935,10 +2256,11 @@ function saveDailyDraft(){
     rememberCategory: $('#f-category-remember')?.checked || false,
     hours: $('#f-hours')?.value || '',
     status: segVal('f-status') || '已完成',
-    content: content.value || ''
+    content: content.value || '',
+    remark: $('#f-remark').value
   };
   try{
-    const meaningful = draft.content.trim() || draft.project.trim() || draft.hours || draft.customCategory.trim() || draft.date !== todayStr();
+    const meaningful = draft.content.trim() || draft.remark.trim() || draft.project.trim() || draft.hours || draft.customCategory.trim() || draft.date !== todayStr();
     userSettings().draft = meaningful ? draft : null;
     userSettings().draftUpdatedAt = Date.now();
     if(meaningful){
@@ -1956,7 +2278,10 @@ function restoreDailyDraft(){
     const saved = Object.prototype.hasOwnProperty.call(settings, 'draft') ? settings.draft : (raw && JSON.parse(raw));
     if(saved && !settings.draftUpdatedAt){ settings.draft = saved; settings.draftUpdatedAt = Date.now(); }
     const d = saved || {};
-    if($('#f-date')) $('#f-date').value = d.date || todayStr();
+    if($('#f-date')){
+      $('#f-date').value = d.date || todayStr();
+      updateDateField($('#f-date'));
+    }
     if($('#f-project')) $('#f-project').value = d.project || '';
     if($('#f-category')) $('#f-category').innerHTML = categoryOptions(d.category || CATEGORIES[0]);
     if($('#f-category-name')) $('#f-category-name').value = d.customCategory || '';
@@ -1964,6 +2289,7 @@ function restoreDailyDraft(){
     if($('#f-category-custom')) $('#f-category-custom').hidden = $('#f-category').value !== '其他';
     if($('#f-hours')) $('#f-hours').value = d.hours || '';
     if($('#f-content')) $('#f-content').value = d.content || '';
+    if($('#f-remark')) $('#f-remark').value = d.remark || '';
     const status = $('#f-status');
     if(status){
       $$('button', status).forEach(b => b.classList.toggle('active', b.dataset.v === (d.status || '已完成')));
@@ -1983,7 +2309,7 @@ function saveRecord(prefix, entry, original = null){
     return false;
   }
   const before = structuredClone(blob);
-  rememberCategory(prefix, entry.category);
+  if(Object.hasOwn(entry,'category')) rememberCategory(prefix, entry.category);
   if(target){
     if(target.source === 'workPlan'){
       if(target.updatedAt !== original.updatedAt){
@@ -1994,7 +2320,7 @@ function saveRecord(prefix, entry, original = null){
       target.manualFields = [...new Set([...(target.manualFields || []),
         ...Object.keys(entry).filter(key => key !== 'updatedAt' && entry[key] !== target[key])])];
       if(target.planValues){
-        target.manualFields = target.manualFields.filter(key => target.planValues[key] !== entry[key]);
+        target.manualFields = target.manualFields.filter(key => !Object.hasOwn(entry,key) || target.planValues[key] !== entry[key]);
       }
     }
     entry.updatedAt = Math.max(entry.updatedAt, Number(target.updatedAt || 0) + 1);
@@ -2022,12 +2348,13 @@ function addEntry(){
     id:uid(), date,
     project:$('#f-project').value.trim(),
     category:selectedCategory('f'),
-    content, status:segVal('f-status') || '已完成',
+    content, remark:$('#f-remark').value.trim(), status:segVal('f-status') || '已完成',
     hours:isFinite(h) && h > 0 ? Math.round(h * 10) / 10 : null,
     createdAt:Date.now(), updatedAt:Date.now()
   };
   if(!saveRecord('f', entry)) return;
   $('#f-content').value = '';
+  $('#f-remark').value = '';
   autoGrow($('#f-content'));
   $('#f-hours').value = '';
   $('#f-category-name').value = '';
@@ -2044,39 +2371,48 @@ function autoGrow(ta){
   ta.style.height = Math.min(ta.scrollHeight, 240) + 'px';
 }
 function openEntryModal(rec){
+  const note = rec && isDailyNote(rec);
   openModal(`
-    <div class="modal-head"><h3>${rec ? '编辑记录' : '新建记录'}</h3></div>
+    <div class="modal-head"><h3>${note ? '编辑每日小记' : rec ? '编辑记录' : '新建记录'}</h3></div>
     <div class="modal-body">
       <div class="form-grid">
-        <label class="field"><span>日期</span><input type="date" id="m-date" value="${rec ? rec.date : todayStr()}"></label>
-        <label class="field"><span>项目 / 模块</span><input id="m-project" list="modal-projects" value="${esc(rec ? rec.project || '' : '')}"><datalist id="modal-projects">${projectsOf(myRecords()).map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
+        <div class="field"><span>日期</span>${dateField('m-date','日期',rec ? rec.date : todayStr())}</div>
+        ${note ? '' : `<label class="field"><span>项目 / 模块</span><input id="m-project" list="modal-projects" value="${esc(rec ? rec.project || '' : '')}"><datalist id="modal-projects">${projectsOf(myRecords()).map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
         <label class="field"><span>分类</span><select id="m-category">${categoryOptions(rec ? rec.category : CATEGORIES[0])}</select></label>
-        <label class="field"><span>耗时（小时）</span><input id="m-hours" type="number" min="0" step="0.5" value="${rec && rec.hours ? rec.hours : ''}"></label>
+        <label class="field"><span>耗时（小时）</span><input id="m-hours" type="number" min="0" step="0.5" value="${rec && rec.hours ? rec.hours : ''}"></label>`}
       </div>
-      ${customCategoryHtml('m')}
-      <div class="status-row"><span>状态</span>${segHtml('m-status', ['已完成','进行中'], rec ? rec.status || '已完成' : '已完成')}</div>
+      ${note ? '' : `${customCategoryHtml('m')}
+      <div class="status-row"><span>状态</span>${segHtml('m-status', ['已完成','进行中'], rec ? rec.status || '已完成' : '已完成')}</div>`}
       <label class="field"><span>内容</span><textarea id="m-content" rows="4">${esc(rec ? rec.content : '')}</textarea></label>
+      ${note ? '' : `<label class="field entry-remark-input"><span>备注（可选）</span><textarea id="m-remark" rows="2">${esc(rec?.remark || '')}</textarea></label>`}
+      ${rec ? entryTiming(rec) : ''}
     </div>
     <div class="modal-foot">
       <button class="btn ghost" id="m-cancel">取消</button>
       <button class="btn primary" id="m-save">${icon('check')}保存</button>
     </div>`);
-  wireSeg('m-status');
-  wireCategory('m');
+  if(!note){ wireSeg('m-status'); wireCategory('m'); }
   $('#m-cancel').onclick = closeModal;
   $('#m-save').onclick = () => {
     const content = $('#m-content').value.trim();
-    if(!content){ toast('内容不能为空', 'error'); return; }
-    const h = parseFloat($('#m-hours').value);
+    if(!content && !(rec?.source === 'workPlan' && !note &&
+      [rec.taskTitle,$('#m-remark').value,rec.output,rec.blocker,rec.next].some(planText))){ toast('内容不能为空', 'error'); return; }
     const patch = {
       date:$('#m-date').value || todayStr(),
-      project:$('#m-project').value.trim(),
-      category:selectedCategory('m'),
       content,
-      status:segVal('m-status') || '已完成',
-      hours:isFinite(h) && h > 0 ? Math.round(h * 10) / 10 : null,
       updatedAt:Date.now()
     };
+    if(!note){
+      const h = parseFloat($('#m-hours').value);
+      Object.assign(patch,{
+        project:$('#m-project').value.trim(),
+        category:selectedCategory('m'),
+        status:segVal('m-status') || '已完成',
+        hours:isFinite(h) && h > 0 ? Math.round(h * 10) / 10 : null
+      });
+      const remark = $('#m-remark').value.trim();
+      if(remark !== (rec?.remark || '')) patch.remark = remark;
+    }
     if(!rec) Object.assign(patch, { id:uid(), createdAt:Date.now() });
     if(!saveRecord('m', patch, rec)) return;
     toast(rec ? '已更新' : '记录已保存', 'success');
@@ -2144,7 +2480,7 @@ function renderTrashResults(preserve = false){
   const selected = new Map(preserve ? $$('[data-trash]:checked',root).map(box => [box.value,Number(box.dataset.trash)]) : []);
   const all = trashItems(), query = $('#trash-query').value.trim().toLowerCase(), source = $('#trash-source').value;
   const items = all.filter(({record:r}) => (!source || (r.source === 'workPlan' ? 'workPlan' : 'manual') === source)
-    && (!query || `${r.project || ''} ${r.content}`.toLowerCase().includes(query)));
+    && (!query || `${r.taskTitle || ''} ${r.project || ''} ${r.content}`.toLowerCase().includes(query)));
   $('#trash-summary').textContent = `共 ${all.length} 条 · 删除后保留 30 天`;
   $('#trash-filters').classList.toggle('hidden', !all.length);
   if(!items.length){
@@ -2161,7 +2497,8 @@ function renderTrashResults(preserve = false){
       return `<article class="entry trash-row">
         <label class="check"><input type="checkbox" value="${esc(r.id)}" data-trash="${time}" aria-label="选择第 ${i+1} 条记录" ${selected.get(r.id) === time ? 'checked' : ''}></label>
         <div><div class="entry-meta">
-          <strong>${esc(r.date)}</strong><span class="chip project" style="--ph:${hue(r.project || '未分类')}">${esc(r.project || '未分类')}</span>
+          <strong>${esc(r.date)}</strong>${isDailyNote(r) ? '<span class="chip">每日小记</span>'
+            : `<span class="chip project" style="--ph:${hue(r.project || '未分类')}">${esc(r.project || '未分类')}</span>`}
           <span class="chip">${r.source === 'workPlan' ? '工作计划' : '手动记录'}</span>
           <div class="entry-actions">
             <button class="icon-btn" data-restore="${i}" title="恢复记录" aria-label="恢复记录">${icon('undo',17)}</button>
@@ -2243,6 +2580,7 @@ function barsHtml(st){
 
 /* ========== 周报文字生成 ========== */
 function weeklyText(entries, start, end, label = '周报'){
+  entries = workEntries(entries);
   const a = fmtDate(start), b = fmtDate(end);
   const L = [`【${label}】${a} ~ ${b}`];
   if(!entries.length){ L.push(''); L.push('本周暂无工作记录。'); return L.join('\n'); }
@@ -2257,26 +2595,27 @@ function weeklyText(entries, start, end, label = '周报'){
     L.push('');
     L.push(`${i < 10 ? cnOrd[i] : i + 1}、${s.project}（${s.count} 条 · ${s.hours || 0}h）`);
     s.items.forEach((e, j) => {
-      L.push(`  ${j + 1}. [${shortDate(e.date)} 周${WD_CN[parseDate(e.date).getDay()]}·${e.category || '其他'}] ${condense(e.content)}`);
+      L.push(`  ${j + 1}. [${shortDate(e.date)} 周${WD_CN[parseDate(e.date).getDay()]}·${e.category || '其他'}] ${condense(reportEntryText(e))}`);
     });
   });
   const doing = entries.filter(e => e.status !== '已完成');
   L.push('');
   if(doing.length){
     L.push('■ 进行中 / 待跟进');
-    doing.forEach(e => L.push(`  · [${e.project || '未分类'}] ${condense(e.content)}`));
+    doing.forEach(e => L.push(`  · [${e.project || '未分类'}] ${condense(reportEntryText(e))}`));
   }else{
     L.push('■ 本周记录的事项均已完成');
   }
   return L.join('\n');
 }
 function renderWeekly(){
+  closeDatePicker();
   const [start, end] = currentWeek();
   const isCustom = weekMode === 'custom';
   const isThisWeek = !isCustom && weekOffset === 0;
   const key = fmtDate(start) + '|' + fmtDate(end);
   if(weekAI && weekAI.key !== key) weekAI = null;
-  const recs = myRecords().filter(e => inRange(e, start, end));
+  const recs = workEntries(myRecords()).filter(e => inRange(e, start, end));
   const ruleText = weeklyText(recs, start, end, isCustom ? '工作总结' : '周报');
   const ps = projStats(recs);
   const map = new Map();
@@ -2294,9 +2633,9 @@ function renderWeekly(){
       <button class="btn ghost sm" data-nav="w-now">${isCustom ? '恢复按周浏览' : (isThisWeek ? '刷新' : '回到本周')}</button>
       <div class="range-row">
         <span class="lbl">自定义时间段：</span>
-        <input type="date" id="wr-start" value="${fmtDate(start)}">
+        ${dateField('wr-start','开始日期',fmtDate(start))}
         <span class="tilde">至</span>
-        <input type="date" id="wr-end" value="${fmtDate(end)}">
+        ${dateField('wr-end','结束日期',fmtDate(end))}
         <button class="btn primary sm" data-nav="wr-apply">查看该时间段</button>
       </div>
     </div>
@@ -2337,7 +2676,12 @@ function renderWeekly(){
 }
 
 /* ========== 月报文字生成 ========== */
+function reportEntryText(e){
+  return [e.taskTitle,e.content,e.output && `成果：${e.output}`,e.blocker && `阻碍：${e.blocker}`,e.next && `下一步：${e.next}`]
+    .filter(Boolean).join('\n');
+}
 function monthlyText(entries, first, last, mode){
+  entries = workEntries(entries);
   const ym = `${first.getFullYear()}年${first.getMonth() + 1}月`;
   const L = [];
   if(!entries.length) return `【月度工作汇报】${ym}\n\n本月暂无工作记录。`;
@@ -2349,7 +2693,7 @@ function monthlyText(entries, first, last, mode){
     L.push(`【月度汇报 · 精简版】${ym}`);
     L.push('');
     ps.forEach((s, i) => {
-      const pts = s.items.slice(0, 3).map(e => condense(e.content, 36)).join('、');
+      const pts = s.items.slice(0, 3).map(e => condense(reportEntryText(e), 36)).join('、');
       L.push(`${i + 1}. ${s.project}：完成${pts}${s.items.length > 3 ? `等 ${s.items.length} 项工作` : `（共 ${s.items.length} 项）`}，投入约 ${s.hours || 0} 小时`);
     });
     const doing = entries.filter(e => e.status !== '已完成');
@@ -2364,14 +2708,14 @@ function monthlyText(entries, first, last, mode){
   L.push('二、主要工作（按项目）');
   ps.forEach((s, i) => {
     L.push(`${i + 1}. ${s.project}（${s.count} 条 · ${s.hours || 0}h · 占比 ${pct(s.count, total)}%）`);
-    s.items.slice(0, 8).forEach(e => L.push(`   · [${shortDate(e.date)}] ${condense(e.content)}`));
+    s.items.slice(0, 8).forEach(e => L.push(`   · [${shortDate(e.date)}] ${condense(reportEntryText(e))}`));
     if(s.items.length > 8) L.push(`   · ……另有 ${s.items.length - 8} 条记录`);
   });
   const doing = entries.filter(e => e.status !== '已完成');
   L.push('');
   if(doing.length){
     L.push('三、延续到下月的事项');
-    doing.forEach(e => L.push(`  · [${e.project || '未分类'}] ${condense(e.content)}`));
+    doing.forEach(e => L.push(`  · [${e.project || '未分类'}] ${condense(reportEntryText(e))}`));
   }else{
     L.push('三、收尾情况');
     L.push('  本月记录的事项均已完成。');
@@ -2379,12 +2723,13 @@ function monthlyText(entries, first, last, mode){
   return L.join('\n');
 }
 function renderMonthly(){
+  closeDatePicker();
   const [first, last] = currentMonth();
   const n0 = new Date();
   const isThisMonth = monthY === n0.getFullYear() && monthM === n0.getMonth() + 1;
   const mk = first.getFullYear() + '-' + (first.getMonth() + 1);
   if(monthAI && monthAI.key !== mk) monthAI = null;
-  const recs = myRecords().filter(e => inRange(e, first, last));
+  const recs = workEntries(myRecords()).filter(e => inRange(e, first, last));
   const ruleDetail = monthlyText(recs, first, last, 'detail');
   const ruleBrief = monthlyText(recs, first, last, 'brief');
   const ps = projStats(recs);
@@ -2395,7 +2740,7 @@ function renderMonthly(){
       <button class="icon-btn" data-nav="m-prev" title="上个月">${icon('chevL', 18)}</button>
       <div class="period-title"><strong>${first.getFullYear()}年${first.getMonth() + 1}月</strong><span>${isThisMonth ? '本月 · ' : ''}共 ${recs.length} 条 · 约 ${sumHours(recs)} 小时 · ${ps.length} 个项目</span></div>
       <button class="icon-btn" data-nav="m-next" title="下个月">${icon('chevR', 18)}</button>
-      <input type="month" id="m-month" class="month-input" value="${monthY}-${String(monthM).padStart(2, '0')}" title="直接选择任意月份">
+      ${dateField('m-month','月份',`${monthY}-${String(monthM).padStart(2, '0')}`,'month')}
       <button class="btn ghost sm" data-nav="m-now">回到本月</button>
     </div>
     ${recs.length ? `
@@ -2730,9 +3075,9 @@ function diskStatus(){
   return ['saved','已保存 · ' + new Date(lastFileSyncAt).toLocaleTimeString(),'green'];
 }
 function dsStatusHtml(){
-  if(!fsSupported) return '<span class="ds-dot amber"></span>浏览器存储模式（当前浏览器不支持数据文件绑定，建议使用 Edge 或 Chrome）';
+  if(!fsSupported) return '<span class="ds-dot amber"></span><span>浏览器存储模式（当前浏览器不支持数据文件绑定，建议使用 Edge 或 Chrome）</span>';
   const [,label,color] = diskStatus();
-  return `<span class="ds-dot ${color}"></span>${fileHandle ? (fileLegacy ? '旧版多账号文件 · ' : '') + '已绑定「' + esc(fileHandle.name) + '」 · ' : ''}${esc(label)}
+  return `<span class="ds-dot ${color}"></span><span>${fileHandle ? (fileLegacy ? '旧版多账号文件 · ' : '') + '已绑定「' + esc(fileHandle.name) + '」 · ' : ''}${esc(label)}</span>
     ${fileHandle && !fileConnected && !fileRestoring ? '<button class="link" id="ds-reconnect">点击重新连接</button>' : ''}`;
 }
 function updateDataStatus(){
@@ -2871,20 +3216,30 @@ function restoreVersion(s, item){
 }
 function renderVersions(){
   const panel = $('#versions-panel'), s = versionState;
-  if(!panel || !s || !versionCurrent(s) || view !== 'settings') return;
+  if(!panel || !s || !versionCurrent(s) || view !== 'data') return;
   const info = s.info, last = info?.list[0];
   panel.innerHTML = `<h2 class="card-title">记录备份与历史版本</h2>
-    <div class="data-status" role="status"><span class="ds-dot ${s.warning ? 'red' : last ? 'green' : 'amber'}"></span>
-    ${esc(s.warning || (last ? `最近备份：${new Date(last.time).toLocaleString()} · ${last.records.length} 条` : '暂无记录备份'))}</div>
-    <div class="btn-row"><label class="check"><input type="checkbox" id="backup-auto" ${info?.auto ? 'checked' : ''}>每日自动备份</label>
-      <label class="check">本机版本保留<select id="backup-days" class="input">${[7,15,30].map(n => `<option ${n === (info?.days || 30) ? 'selected' : ''} value="${n}">${n} 天</option>`).join('')}</select></label></div>
-    <div class="btn-row"><button class="btn ghost sm" id="backup-now">${icon('file',14)}立即备份</button>
-      <button class="btn ghost sm" id="backup-history">历史版本 · ${info?.list.length || 0}</button></div>
-    ${window.showDirectoryPicker ? `<div class="btn-row">
-      <button class="btn ghost sm" id="backup-dir">${info?.dir ? '更换目录' : '选择备份目录'}</button>
-      <button class="btn ghost sm" id="backup-open">从文件恢复</button>
-      ${info?.dir ? `<span class="muted-sm">${esc(info.dir.name)}</span><button id="backup-stop" class="link">停止目录备份</button>` : ''}</div>` : ''}
-    <p class="hint">仅备份当前账号的工作记录。目录副本由你保管，不自动删除。</p>`;
+    <div class="manage-status-bar"><div class="data-status" role="status">
+      <span class="ds-dot ${s.warning ? 'red' : last ? 'green' : 'amber'}"></span>
+      <span>${esc(s.warning || (last ? `最近备份：${new Date(last.time).toLocaleString()} · ${last.records.length} 条` : '暂无记录备份'))}</span>
+    </div></div>
+    <div class="manage-grid">
+      <div>
+        <h3>备份设置</h3>
+        <div class="manage-setting"><label class="check"><input type="checkbox" id="backup-auto" ${info?.auto ? 'checked' : ''}>每日自动备份</label></div>
+        <label class="manage-setting"><span>本机版本保留</span><select id="backup-days" class="input">${[7,15,30].map(n => `<option ${n === (info?.days || 30) ? 'selected' : ''} value="${n}">${n} 天</option>`).join('')}</select></label>
+        ${info?.dir ? `<div class="manage-setting"><span class="muted-sm">${esc(info.dir.name)}</span><button id="backup-stop" class="link">停止目录备份</button></div>` : ''}
+      </div>
+      <div>
+        <h3>备份与恢复</h3>
+        <div class="btn-row"><button class="btn primary sm" id="backup-now">${icon('file',14)}立即备份</button>
+          <button class="btn ghost sm" id="backup-history">${icon('clock',14)}历史版本 · ${info?.list.length || 0}</button></div>
+        ${window.showDirectoryPicker ? `<div class="btn-row">
+          <button class="btn ghost sm" id="backup-dir">${info?.dir ? '更换目录' : '选择备份目录'}</button>
+          <button class="btn ghost sm" id="backup-open">从文件恢复</button></div>` : ''}
+        <p class="hint">仅备份当前账号的工作记录。目录副本由你保管，不自动删除。</p>
+      </div>
+    </div>`;
   const run = async (reason, patch) => {
     if(!versionCurrent(s)) return;
     try{ await changeVersions(s.user,reason,patch); }
@@ -2917,6 +3272,19 @@ function renderVersions(){
 /* 应用联动 v1：只有初始化和认领工记席位时写文件，日常只读。 */
 const planId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
 const planText = value => typeof value === 'string' && !!value.trim();
+const planStamp = value => Number.isSafeInteger(value) && value > 0 && Number.isFinite(new Date(value).getTime());
+const planEndReasons = {paused:'暂停', completed:'完成', midnight:'跨日结束', unknown:'结束（原因未知）'};
+function validPlanSessions(sessions){
+  if(!Array.isArray(sessions)) return false;
+  let last = 0;
+  for(const s of sessions){
+    if(!planStamp(s?.startAt) || !planStamp(s.endAt) || s.startAt < last || s.startAt >= s.endAt ||
+       typeof s.endReason !== 'string' || !Object.hasOwn(planEndReasons, s.endReason)) return false;
+    last = s.endAt;
+  }
+  return true;
+}
+const planLogKind = log => log.kind ?? (log.id === log.taskId && log.category === '每日小记' ? 'note' : 'execution');
 async function readPlanLink(handle){
   if(!/\.json$/i.test(handle.name)) throw new Error('请选择 .json 文件');
   const file = await withTimeout(handle.getFile(), 10000, '读取联动文件');
@@ -2941,55 +3309,108 @@ async function readPlanLink(handle){
       !Number.isSafeInteger(row.durationSeconds) || row.durationSeconds < 0 ||
       !Number.isFinite(row.progress) || row.progress < 0 || row.progress > 100 ||
       !['completed','in_progress'].includes(row.status) ||
-      (row.project != null && typeof row.project !== 'string') || (row.category != null && typeof row.category !== 'string') ||
-      !Number.isSafeInteger(row.updatedAt) || row.updatedAt <= 0){
+      !['project','category','taskTitle','taskNote'].every(key => row[key] == null || typeof row[key] === 'string') ||
+      (row.kind != null && !['execution','note'].includes(row.kind)) || !planStamp(row.updatedAt)){
       throw new Error('执行记录格式错误或 ID 重复，已停止同步');
     }
+    if(row.sessions != null && !validPlanSessions(row.sessions)) throw new Error('实际工作时段格式错误，已停止同步');
     seen.add(row.id);
   }
   return { text, data };
 }
 // 文件协议与工记字段在这里转换；同步策略不依赖计划端的展示格式。
-function planFields(log){
+function planWorkText(log, kind){
+  const raw = log.content.trim();
+  if(kind === 'note') return {content:raw, remark:'', output:'', blocker:'', next:''};
+  const lines = raw.split(/\r?\n/), result = {content:'', remark:'', output:'', blocker:'', next:''};
+  if(lines[0].trim() === log.taskTitle?.trim()) lines.shift();
+  const sections = {任务备注:'remark', 备注:'remark', 成果:'output', 阻碍:'blocker', 下一步:'next'};
+  let field = 'content';
+  for(const line of lines){
+    const label = /^(任务备注|备注|成果|阻碍|下一步)[：:][ \t]*(.*)$/.exec(line);
+    if(label){
+      field = sections[label[1]];
+      const value = label[2];
+      result[field] += result[field] ? '\n' + value : value;
+    }else result[field] += result[field] ? '\n' + line : line;
+  }
+  for(const key of Object.keys(result)) result[key] = result[key].trim();
+  const taskNote = log.taskNote?.trim();
+  if(taskNote && taskNote !== result.remark) result.remark = [taskNote,result.remark].filter(Boolean).join('\n');
+  return result;
+}
+function planFields(log, content, remark){
   return {
-    date:log.date, project:log.project || '', category:log.category || '其他', content:log.content.trim(),
+    date:log.date, project:log.project || '', category:log.category || '其他', content, remark,
     hours:Math.round(log.durationSeconds / 360) / 10 || null,
     status:log.status === 'completed' ? '已完成' : '进行中'
   };
 }
-const planLabels = {date:'日期',project:'项目',category:'分类',content:'工作内容',hours:'耗时（小时）',status:'状态'};
+const planLabels = {date:'日期',project:'项目',category:'分类',content:'工作内容',remark:'备注',hours:'耗时（小时）',status:'状态'};
+const planEditable = (kind, key) => Object.hasOwn(planLabels,key) && (kind !== 'note' || key === 'date' || key === 'content');
 function planChanges(data, options){
   const rows = myRecords();
   const records = new Map(rows.map(row => [row.id, row]));
   const deleted = userSettings().deletedRecords;
-  let added = 0, updated = 0, protectedCount = 0;
+  let added = 0, updated = 0, protectedCount = 0, notesAdded = 0, notesUpdated = 0;
   for(const log of data.workLogs){
-    if(!options[log.status]) continue;
+    const kind = planLogKind(log), note = kind === 'note';
+    if(note ? options.notes === false : !options[log.status]) continue;
     if((options.from && log.date < options.from) || (options.to && log.date > options.to)) continue;
     const id = `plan:${data.linkId}:${log.id}`;
     const old = records.get(id);
-    if((!old && deleted[id]) || (old && old.sourceUpdatedAt >= log.updatedAt)) continue;
-    const planValues = planFields(log);
+    if((!old && deleted[id]) || (old && old.sourceUpdatedAt > log.updatedAt)) continue;
+    const taskTitle = note ? null : log.taskTitle?.trim() || null;
+    const sessions = note ? [] : log.sessions?.map(({startAt,endAt,endReason}) => ({startAt,endAt,endReason})) || [];
+    const {content,remark,output,blocker,next} = planWorkText(log, kind);
+    const planValues = planFields(log, content, remark);
+    const now = Date.now();
+    if(old?.sourceUpdatedAt === log.updatedAt){
+      // 旧工记已接收同一版本时，只补之前没保存的字段，不覆盖本地编辑。
+      const patch = {};
+      if(old.kind == null) patch.kind = kind;
+      if(!old.taskTitle && taskTitle) patch.taskTitle = taskTitle;
+      if(!old.sessions?.length && sessions.length) patch.sessions = sessions;
+      const raw = log.content.trim();
+      const duplicatedTitle = taskTitle && raw === taskTitle && old.planValues?.content === raw;
+      if(!note && (old.planRawContent == null || duplicatedTitle)){
+        Object.assign(patch,{planRawContent:raw, output, blocker, next,
+          planValues:{...old.planValues, content, remark}});
+        if(!old.manualFields?.includes('content') && old.content === raw) patch.content = content;
+        if(!old.manualFields?.includes('remark') && old.remark == null) patch.remark = remark;
+      }
+      if(!Object.keys(patch).length) continue;
+      records.set(id, {...old, ...patch, updatedAt:Math.max(now, (old.updatedAt || 0) + 1)});
+      updated++;
+      if(note) notesUpdated++;
+      continue;
+    }
     const fields = {...planValues};
-    const manual = (old?.manualFields || []).filter(key => Object.hasOwn(planLabels,key) && old[key] !== fields[key]);
+    const manual = (old?.manualFields || []).filter(key => planEditable(kind,key) && old[key] !== fields[key]);
     const conflicts = manual.filter(key => old.conflicts?.includes(key) || !old.planValues || old.planValues[key] !== fields[key]);
     if(manual.length) protectedCount++;
     for(const key of manual) delete fields[key];
-    const now = Date.now();
     records.set(id, {
       ...old, ...fields, id, source:'workPlan', sourceLinkId:data.linkId, planValues, manualFields:manual, conflicts,
       sourceTaskId:log.taskId, sourceLogId:log.id, sourceUpdatedAt:log.updatedAt,
+      kind, taskTitle, sessions, output, blocker, next, planRawContent:log.content.trim(),
       durationSeconds:log.durationSeconds, progress:log.progress,
       createdAt:old?.createdAt || now, updatedAt:Math.max(now, (old?.updatedAt || 0) + 1)
     });
-    if(old) updated++; else added++;
+    if(old){ updated++; if(note) notesUpdated++; }
+    else{ added++; if(note) notesAdded++; }
   }
-  return {records,added,updated,protectedCount};
+  return {records,added,updated,protectedCount,notesAdded,notesUpdated};
+}
+function planResult({added,updated,notesAdded,notesUpdated}){
+  return `新增 ${added} 条，更新 ${updated} 条` +
+    (notesAdded || notesUpdated ? `（小记新增 ${notesAdded} 条，更新 ${notesUpdated} 条）` : '');
 }
 function importPlanLogs(data, options){
   mergeBrowserChanges();
   const rows = myRecords();
-  const {records,added,updated,protectedCount} = planChanges(data, options);
+  const result = planChanges(data, options);
+  const {records,added,updated,protectedCount} = result;
   if(added || updated){
     blob.records[currentUser] = Array.from(records.values());
     if(!commit()){
@@ -2997,19 +3418,20 @@ function importPlanLogs(data, options){
       throw new Error('本机保存失败，请释放存储空间后重试');
     }
   }
-  return `新增 ${added} 条，更新 ${updated} 条` + (protectedCount ? `，保留 ${protectedCount} 条人工修改` : '');
+  return planResult(result) + (protectedCount ? `，保留 ${protectedCount} 条人工修改` : '');
 }
 
 function planOverrides(){
   return myRecords().flatMap(row => (row.manualFields || [])
-    .filter(key => row.source === 'workPlan' && Object.hasOwn(planLabels,key) && Object.hasOwn(row.planValues || {},key))
+    .filter(key => row.source === 'workPlan' && planEditable(isDailyNote(row) ? 'note' : 'execution',key) &&
+      Object.hasOwn(row.planValues || {},key))
     .map(key => ({row,key})));
 }
 function reviewPlanFields(){
   const list = planOverrides();
   openModal(`<div class="modal-head"><h3>同步差异 · ${list.length} 项</h3></div>
     <div class="modal-body">${list.map(({row,key},i) => `<div class="history-row">
-      <strong>${esc(row.date)} · ${esc(row.project || '未分类')} · ${planLabels[key]}</strong>
+      <strong>${esc(row.date)} · ${esc(isDailyNote(row) ? '每日小记' : row.project || '未分类')} · ${planLabels[key]}</strong>
       <p class="modal-text">工记：${esc(row[key] ?? '空')}<br>计划：${esc(row.planValues[key] ?? '空')}</p>
       <label class="field"><select aria-label="${planLabels[key]}处理方式" data-diff="${i}">
         <option value="skip">暂不处理</option><option value="keep">保留工记值</option>
@@ -3053,8 +3475,8 @@ function confirmPlanRange(data, body, onOk, options = {completed:true,in_progres
       <option value="all">全部历史</option><option value="today">仅今天</option>
       <option value="future">从今天开始</option><option value="7">最近 7 天起</option>
       <option value="30">最近 30 天起</option><option value="custom">自定义起止日期</option></select></label>
-    <span id="plan-dates" hidden><input aria-label="开始日期" class="input" type="date" id="plan-from">
-      <input aria-label="结束日期" class="input" type="date" id="plan-to"></span>
+    <span id="plan-dates" hidden>${dateField('plan-from','开始日期','','date',true)}
+      ${dateField('plan-to','结束日期','','date',true)}</span>
     <span id="plan-preview" role="status"></span>`,okText:'确认关联',onOk:() => onOk(range)});
   const preview = () => {
     const mode = $('#plan-range').value, today = todayStr();
@@ -3068,8 +3490,7 @@ function confirmPlanRange(data, body, onOk, options = {completed:true,in_progres
     const invalid = mode === 'custom' && (!range.from || !range.to || range.from > range.to);
     $('#confirm-ok').disabled = !!invalid;
     if(invalid){ $('#plan-preview').textContent = '请选择有效的起止日期'; return; }
-    const {added,updated} = planChanges(data,{...options,...range});
-    $('#plan-preview').textContent = `预计新增 ${added} 条，更新 ${updated} 条。后续沿用此日期范围。`;
+    $('#plan-preview').textContent = `预计${planResult(planChanges(data,{...options,...range}))}。后续沿用此日期范围。`;
   };
   for(const id of ['plan-range','plan-from','plan-to']) $('#' + id).onchange = preview;
   preview();
@@ -3225,7 +3646,7 @@ async function bindPlan(s, handle, snapshot, range = {}){
       }catch(e){ try{ await stream.abort(); }catch{} throw e; }
     }
     await withPlanBinding(s, () => storePlan(s, { handle, linkId:doc.linkId, peer:doc.accounts.workPlan || null, history:[],
-      options:{startup:true, focus:true, minutes:5, completed:true, in_progress:true,...range} }));
+      options:{startup:true, focus:true, minutes:5, completed:true, in_progress:true, notes:true,...range} }));
     if(!planActive(s)) return;
     s.busy = false;
     await syncPlan(s, true);
@@ -3281,8 +3702,8 @@ function newPlanFile(s){
 
 function renderPlanLink(){
   const panel = $('#plan-panel'), s = planState;
-  if(!panel || !currentUser || view !== 'settings') return;
-  const heading = '<h2 class="card-title">应用联动 · 工作计划</h2>';
+  if(!panel || !currentUser || view !== 'link') return;
+  const heading = '<h2 class="card-title">联动文件</h2>';
   if(!fsSupported || !window.showOpenFilePicker){
     panel.innerHTML = heading + '<p class="hint">当前浏览器不支持本地文件联动，请使用桌面版 Chrome 或 Edge。</p>';
     return;
@@ -3291,32 +3712,55 @@ function renderPlanLink(){
     panel.innerHTML = heading + '<p class="hint">账号身份已变化，请重新登录。</p>';
     return;
   }
-  const b = s.binding, o = b?.options, recent = b?.history[0];
+  const b = s.binding, o = b && {notes:true,...b.options}, recent = b?.history[0];
   const overrides = planOverrides();
   const conflicts = overrides.filter(({row,key}) => row.conflicts?.includes(key)).length;
   const status = s.busy ? '处理中…' : s.error || (s.pending ? '待确认账号' : !b ? '未绑定' : b.peer ? '已连接' : '等待工作计划绑定');
   const historyOpen = $('details', panel)?.open;
   const check = (key, label) => `<label class="check"><input type="checkbox" data-plan="${key}" ${o[key] ? 'checked' : ''}>${label}</label>`;
   const historyLine = item => `${new Date(item.time).toLocaleString()} · ${esc(item.result)}`;
-  panel.innerHTML = heading + `
-    <div class="data-status" role="status"><span class="ds-dot ${s.error ? 'red' : b?.peer ? 'green' : 'amber'}"></span>${esc(status)}
-      ${b ? `<span class="muted-sm">${esc(b.handle.name)} · ${esc(currentAccount().name)}${b.peer ? ' / ' + esc(b.peer.username) : ''}</span>` : ''}</div>
-    ${b ? `<div class="btn-row">
-      ${check('startup','打开时同步')}${check('focus','返回窗口时同步')}
-      <label class="check">定时同步<select class="input" data-plan="minutes">${[0,1,5,15,30,60].map(n =>
-        `<option value="${n}" ${o.minutes === n ? 'selected' : ''}>${n ? n + ' 分钟' : '关闭'}</option>`).join('')}</select></label>
-    </div><div class="btn-row"><span class="muted-sm">同步范围</span>${check('completed','已完成')}${check('in_progress','进行中')}
-      ${b.peer ? `<button class="link" id="plan-period">${o.from ? esc(o.from) + ' 至 ' + esc(o.to || '以后') : '全部日期'} · 修改</button>` : ''}</div>` : ''}
-    <div class="btn-row">
-      ${b ? `<button class="btn primary sm" id="plan-sync">${s.pending ? '确认关联账号' : s.error ? '重新连接' : '立即同步'}</button>` : ''}
-      ${window.showDirectoryPicker ? `<button class="btn ghost sm" id="plan-new">${icon('file',14)}新建联动文件</button>` : ''}
-      <button class="btn ghost sm" id="plan-open">${icon('link',14)}${b ? '更换联动文件' : '绑定联动文件'}</button>
-      ${b ? '<button class="btn ghost sm" id="plan-remove">解除联动</button>' : ''}
-      ${overrides.length ? `<button class="btn ghost sm" id="plan-diffs">同步差异 ${overrides.length} 项 · 待处理 ${conflicts}</button>` : ''}
+  panel.innerHTML = `<div class="manage-section">
+    ${heading}
+    <div class="manage-status-bar">
+      <div class="link-direction" aria-label="单向同步：工作计划到工记">
+        <span>${icon('calendar',16)}工作计划</span>${icon('arrowRight',16)}<span>${icon('file',16)}工记</span>
+      </div>
+      <div class="data-status" role="status"><span class="ds-dot ${s.error ? 'red' : b?.peer ? 'green' : 'amber'}"></span><strong>${esc(status)}</strong>
+        ${b ? `<span class="muted-sm">${esc(b.handle.name)} · ${esc(currentAccount().name)}${b.peer ? ' / ' + esc(b.peer.username) : ''}</span>` : ''}
+      </div>
     </div>
-    ${recent ? `<details ${historyOpen ? 'open' : ''}><summary>上次同步：${historyLine(recent)}</summary>
-        ${b.history.map(item => `<p class="hint">${historyLine(item)}</p>`).join('')}</details>` : ''}
-    <p class="hint">${b ? '工作计划 → 工记 · 不回传工记记录，解除联动保留历史。' : '可选择空白 JSON、空对象 {} 或已有联动文件，与个人数据文件分开保存。'}</p>`;
+    <div class="btn-row link-toolbar">
+      ${b ? `<button class="btn primary sm" id="plan-sync">${s.pending ? '确认关联账号' : s.error ? '重新连接' : '立即同步'}</button>` : ''}
+      ${overrides.length ? `<button class="btn ghost sm" id="plan-diffs">同步差异 ${overrides.length} 项 · 待处理 ${conflicts}</button>` : ''}
+      <div class="btn-row link-secondary">
+        <button class="btn ${b ? 'ghost' : 'primary'} sm" id="plan-open">${icon('link',14)}${b ? '更换联动文件' : '绑定联动文件'}</button>
+        ${window.showDirectoryPicker ? `<button class="btn ghost sm" id="plan-new">${icon('file',14)}新建联动文件</button>` : ''}
+        ${b ? '<button class="btn ghost sm" id="plan-remove">解除联动</button>' : ''}
+      </div>
+    </div>
+    <p class="hint">${b ? '只接收工作计划的数据，不回传工记记录。解除联动保留历史。' : '可选择空白 JSON、空对象 {} 或已有联动文件，与个人数据文件分开保存。'}</p>
+  </div>
+  ${b ? `<section class="manage-section">
+    <h2>同步设置</h2>
+    <div class="manage-grid">
+      <div>
+        <h3>同步时机</h3>
+        <div class="btn-row manage-setting">${check('startup','打开时同步')}${check('focus','返回窗口时同步')}</div>
+        <label class="manage-setting"><span>定时同步</span><select class="input" data-plan="minutes">${[0,1,5,15,30,60].map(n =>
+          `<option value="${n}" ${o.minutes === n ? 'selected' : ''}>${n ? n + ' 分钟' : '关闭'}</option>`).join('')}</select></label>
+      </div>
+      <div>
+        <h3>同步范围</h3>
+        <div class="btn-row manage-setting">${check('completed','已完成')}${check('in_progress','进行中')}${check('notes','已发布小记')}</div>
+        ${b.peer ? `<div class="manage-setting manage-range"><span>执行日期</span><button class="link" id="plan-period">${o.from ? esc(o.from) + ' 至 ' + esc(o.to || '以后') : '全部日期'} · 修改</button></div>` : ''}
+      </div>
+    </div>
+  </section>` : ''}
+  ${recent ? `<section class="manage-section">
+    <h2>同步历史</h2>
+    <details ${historyOpen ? 'open' : ''}><summary>上次同步：${historyLine(recent)}</summary>
+      ${b.history.map(item => `<p class="hint">${historyLine(item)}</p>`).join('')}</details>
+  </section>` : ''}`;
   if(s.busy){ $$('button,input,select', panel).forEach(el => el.disabled = true); return; }
   if($('#plan-new')) $('#plan-new').onclick = () => newPlanFile(s);
   $('#plan-open').onclick = () => choosePlan(s);
@@ -3348,9 +3792,9 @@ function renderPlanLink(){
     okText:'解除联动', onOk:() => change(null) });
   $$('[data-plan]', panel).forEach(input => input.onchange = () => {
     const options = {...o, [input.dataset.plan]:input.type === 'checkbox' ? input.checked : Number(input.value)};
-    if(!options.completed && !options.in_progress){
+    if(!options.completed && !options.in_progress && !options.notes){
       input.checked = true;
-      return toast('请至少保留一种工作状态', 'error');
+      return toast('请至少保留一种同步类型', 'error');
     }
     change({...b, options});
   });
@@ -3374,60 +3818,129 @@ function updateFileControls(){
     };
   }
 }
-function renderSettings(){
-  const acc = currentAccount();
-  const cfg = currentSettings().ai;
+const MANAGEMENT_PAGES = [
+  ['settings','设置','auto','通用'],
+  ['data','数据与备份','file','数据备份'],
+  ['link','应用联动','link'],
+  ['ai','AI 润色','sparkles'],
+  ['account','账号管理','user']
+];
+function managementPage(content, layout=''){
+  const [,title] = MANAGEMENT_PAGES.find(([id]) => id === view);
   $('#view-root').innerHTML = `
-    <div class="view-head"><div><h1>设置</h1><p class="sub">主题、数据安全、应用联动与 AI 配置</p></div></div>
-
-    <section class="card">
+    <div class="view-head manage-head"><h1>${title}</h1></div>
+    <nav class="manage-nav" aria-label="管理页面">${MANAGEMENT_PAGES.map(([id,label,glyph,short]) =>
+      `<button type="button" data-manage-view="${id}" ${id === view ? 'aria-current="page"' : ''}>${icon(glyph,15)}${short || label}</button>`
+    ).join('')}</nav>${layout ? `<div class="${layout}">${content}</div>` : content}`;
+}
+function updateThemeOptions(){
+  $$('#s-theme button').forEach(button => {
+    const active = button.dataset.v === currentTheme();
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', active);
+  });
+}
+function renderSettings(){
+  managementPage(`
+    <section class="manage-section">
       <h2 class="card-title">外观</h2>
       <div class="theme-opts" id="s-theme">
         ${[['light','亮色','sun'],['dark','深色','moon'],['auto','跟随系统','auto']].map(([v, l, ic]) =>
-          `<button class="theme-opt ${currentTheme() === v ? 'active' : ''}" data-v="${v}">${icon(ic, 20)}<span>${l}</span></button>`).join('')}
+          `<button class="theme-opt" data-v="${v}">${icon(ic, 20)}<span>${l}</span></button>`).join('')}
       </div>
     </section>
 
-    <section class="card">
+    <section class="manage-section">
       <h2 class="card-title">我的分类</h2>
       <div class="category-list" id="my-categories-list">${currentSettings().categories.map(name =>
         `<span class="chip">${esc(name)}<button class="icon-btn" data-remove-category="${esc(name)}" title="移出我的分类" aria-label="移出分类 ${esc(name)}">${icon('x', 13)}</button></span>`
       ).join('') || '<span class="muted-sm">暂无个人分类</span>'}</div>
     </section>
-
-    <section class="card">
-      <h2 class="card-title">用户数据 JSON 文件</h2>
-      <div class="data-status" id="ds-status">${dsStatusHtml()}</div>
-      ${fsSupported ? `
-      <div class="btn-row" id="file-controls">
-        <button class="btn ghost sm" id="btn-file-new">${icon('file', 14)}创建用户数据 JSON</button>
-        <button class="btn ghost sm" id="btn-file-open">${icon('link', 14)}绑定已有 JSON</button>
-      </div>
-      <p class="hint">个人 JSON 包含当前账号、密码校验信息、记录、分类、配置和草稿。保存位置由你选择，可放在同步盘目录。换电脑后，在登录页打开这一个 JSON，再用原账号密码登录即可。</p>` : ''}
-      <div class="divider"></div>
-      <div class="btn-row">
-        <button class="btn ghost sm" id="btn-export">${icon('download', 14)}导出个人 JSON</button>
-        <button class="btn ghost sm" id="btn-import">${icon('upload', 14)}导入数据</button>
-        <span class="hint inline" id="last-export">${lastExportText()}</span>
-      </div>
-      <div class="danger-zone">
-        <div><strong>危险操作</strong><p class="hint inline" style="margin-top:4px">以下操作不可恢复，请先导出备份</p></div>
-        <div class="btn-row">
-          <button class="btn danger-ghost sm" id="btn-clear-records">清空我的记录</button>
-          <button class="btn danger-ghost sm" id="btn-del-account">注销并删除我的账号</button>
+    <footer class="manage-meta">工记 · v${APP_VERSION}</footer>`);
+  updateThemeOptions();
+  $('#s-theme').onclick = e => {
+    const b = e.target.closest('.theme-opt');
+    if(b) setTheme(b.dataset.v);
+  };
+  $('#my-categories-list').onclick = e => {
+    const button = e.target.closest('[data-remove-category]');
+    if(!button) return;
+    currentSettings().categories = currentSettings().categories.filter(name => name !== button.dataset.removeCategory);
+    touchSettings(); commit(); renderSettings();
+  };
+}
+function renderDataPage(){
+  managementPage(`
+    <section class="manage-section">
+      <h2 class="card-title">个人数据文件</h2>
+      <div class="manage-status-bar"><div class="data-status" id="ds-status">${dsStatusHtml()}</div></div>
+      <div class="manage-grid">
+        ${fsSupported ? `<div>
+          <h3>文件绑定</h3>
+          <div class="btn-row" id="file-controls">
+            <button class="btn ghost sm" id="btn-file-new">${icon('file', 14)}创建个人 JSON</button>
+            <button class="btn ghost sm" id="btn-file-open">${icon('link', 14)}绑定已有 JSON</button>
+          </div>
+        </div>` : ''}
+        <div>
+          <h3>导入与导出</h3>
+          <div class="btn-row">
+            <button class="btn ghost sm" id="btn-export">${icon('download', 14)}导出个人 JSON</button>
+            <button class="btn ghost sm" id="btn-import">${icon('upload', 14)}导入数据</button>
+          </div>
+          <p class="hint" id="last-export">${lastExportText()}</p>
         </div>
       </div>
+      <p class="hint">个人 JSON 包含账号、记录、配置和草稿，未加密。</p>
     </section>
 
-    <section class="card" id="versions-panel"></section>
-    <section class="card" id="plan-panel"></section>
+    <section class="manage-section" id="versions-panel"></section>
+    <div class="manage-section manage-grid">
+      <section>
+        <h2 class="card-title">工作数据迁移</h2>
+        <button class="btn ghost sm" id="btn-transfer">${icon('upload',14)}从旧账号迁移工作数据</button>
+        <input type="file" id="transfer-file" accept=".json" hidden>
+      </section>
+      <section>
+        <h2 class="card-title danger-heading">清空记录</h2>
+        <button class="btn danger-ghost sm" id="btn-clear-records">${icon('trash',14)}清空我的记录</button>
+      </section>
+    </div>`, 'manage-workspace');
+  updateDataStatus();
+  renderVersions();
+  if(fsSupported){
+    $('#btn-file-new').onclick = bindNewFile;
+    $('#btn-file-open').onclick = bindExistingFile;
+  }
+  $('#btn-export').onclick = exportBackup;
+  $('#btn-import').onclick = () => $('#import-file').click();
+  $('#btn-transfer').onclick = () => $('#transfer-file').click();
+  $('#transfer-file').onchange = previewTransfer;
+  $('#btn-clear-records').onclick = () => {
+    confirmModal({
+      title:'清空我的全部记录？',
+      body:`将先备份账号「${esc(currentAccount().displayName)}」的记录，再移入回收站，保留 30 天。`,
+      danger:true, okText:'清空', requireText:'清空',
+      onOk:() => protectedChange('清空前', () => {
+        if(updateTrash('remove', myRecords().map(r => r.id))) toast('已移入回收站', 'info');
+      })
+    });
+  };
+}
+function renderLinkPage(){
+  managementPage('<div id="plan-panel"></div>', 'manage-workspace');
+  renderPlanLink();
+}
 
-    <section class="card">
+function renderAIPage(){
+  const cfg = aiDraft || currentSettings().ai;
+  managementPage(`
+    <section class="manage-section">
       <div class="card-head" style="margin-bottom:6px">
-        <h2>AI 大模型润色 <span class="muted-sm" style="font-weight:400">（可选，不开也完全不影响使用）</span></h2>
-        <label class="switch"><input type="checkbox" id="ai-toggle" ${cfg.enabled ? 'checked' : ''}><i></i></label>
+        <h2>模型配置</h2>
+        <label class="switch"><input type="checkbox" id="ai-toggle" aria-label="启用 AI 润色" ${cfg.enabled ? 'checked' : ''}><i></i></label>
       </div>
-      <p class="hint" style="margin-top:0">开启后，周视图与月报页会出现「AI 润色」按钮，可把规则生成的总结交给大模型改写成更流畅的汇报文字。支持 OpenAI 兼容接口（DeepSeek、通义千问、Moonshot 等），费用由你所选的模型服务商收取。</p>
+      <p class="hint" style="margin-top:0">使用 AI 润色时，汇报内容会发送给你配置的服务商。</p>
       <div class="ai-service">
         <span class="ds-dot amber" id="ai-service-dot"></span>
         <span class="hint" id="ai-service-status" role="status">正在检查本机 AI 服务…</span>
@@ -3451,51 +3964,7 @@ function renderSettings(){
           <span class="muted-sm" id="ai-test-status" role="status"></span>
         </div>
       </div>
-    </section>
-
-    <section class="card">
-      <h2 class="card-title">账号</h2>
-      <div class="ai-fields" style="margin-top:0">
-        <p class="hint" style="overflow-wrap:anywhere">${acc.userId ? '永久 ID：'+esc(acc.userId) : '旧版账号 · 可用原密码升级并生成恢复密钥'}</p>
-        <div class="row2">
-          <label class="field"><span>用户名</span><input id="acc-name" class="input" value="${esc(acc.name)}" ${acc.userId ? '' : 'disabled'}></label>
-          <label class="field"><span>显示名</span><input id="acc-display" class="input" value="${esc(acc.displayName || '')}"></label>
-        </div>
-        <div class="btn-row"><button class="btn ghost sm" id="btn-acc-save">保存账号信息</button>
-          <button class="btn ghost sm" id="btn-security">${acc.userId ? '重新生成恢复密钥' : '升级账号'}</button>
-          ${Object.hasOwn(acc,'legacyCreatedAt') ? '<button class="btn ghost sm" id="upgrade-copy">导出升级前备份</button>' : ''}
-          <button class="btn ghost sm" id="btn-transfer">迁移工作数据</button>
-          <input type="file" id="transfer-file" accept=".json" hidden>
-        </div>
-        <div class="row2">
-          <label class="field"><span>当前密码</span><input id="pwd-old" type="password" class="input"></label>
-          <label class="field"><span>新密码（至少 8 位）</span><input id="pwd-new" type="password" class="input"></label>
-        </div>
-        <div class="btn-row">
-          <button class="btn ghost sm" id="btn-pwd" ${acc.userId ? '' : 'disabled'}>修改密码</button>
-          <button class="btn ghost sm" id="btn-logout2">退出登录</button>
-          <span class="muted-sm">${acc.userId ? '修改用户名时请填写当前密码' : '请先升级账号再修改密码'}</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2 class="card-title">关于工记 2.0 与数据安全</h2>
-      <ul class="about-list">
-        <li>• 账号、记录和配置保存在此电脑的浏览器与可选 JSON 文件中。使用 AI 时，汇报内容会发送给你配置的服务商。</li>
-        <li>• 多人可共用一份软件，各自注册账号登录，数据按账号完全隔离。</li>
-        <li>• 换电脑 / 换浏览器：导出备份 JSON 或复制已绑定的数据文件，在新设备上导入 / 绑定即可。</li>
-        <li>• 版本 v${APP_VERSION} · 纯本地单文件应用，可离线使用。</li>
-      </ul>
-    </section>`;
-  renderVersions();
-  renderPlanLink();
-  $('#s-theme').addEventListener('click', e => {
-    const b = e.target.closest('.theme-opt');
-    if(!b) return;
-    setTheme(b.dataset.v);
-  });
-  updateDataStatus();
+    </section>`);
   $('#btn-ai-start').onclick = async ev => {
     const button = ev.currentTarget;
     const status = $('#ai-service-status');
@@ -3515,65 +3984,12 @@ function renderSettings(){
     }
   };
   refreshAIServiceStatus();
-  $('#my-categories-list').onclick = e => {
-    const button = e.target.closest('[data-remove-category]');
-    if(!button) return;
-    currentSettings().categories = currentSettings().categories.filter(name => name !== button.dataset.removeCategory);
-    touchSettings(); commit(); renderSettings();
-  };
-  if(fsSupported){
-    $('#btn-file-new').onclick = bindNewFile;
-    $('#btn-file-open').onclick = bindExistingFile;
-  }
-  $('#btn-export').onclick = exportBackup;
-  $('#btn-import').onclick = () => $('#import-file').click();
-  $('#btn-clear-records').onclick = () => {
-    confirmModal({
-      title:'清空我的全部记录？',
-      body:`将先备份账号「${esc(currentAccount().displayName)}」的记录，再移入回收站，保留 30 天。`,
-      danger:true, okText:'清空', requireText:'清空',
-      onOk:() => protectedChange('清空前', () => {
-        if(updateTrash('remove', myRecords().map(r => r.id))) toast('已移入回收站', 'info');
-      })
-    });
-  };
-  $('#btn-del-account').onclick = () => {
-    confirmModal({
-      title:'注销并删除我的账号？',
-      body:'将删除此浏览器中的账号、记录、回收站、本机历史版本和配置。磁盘上的 JSON 文件会保留。',
-      danger:true, okText:'删除账号', requireText:currentAccount().name,
-      onOk:async () => {
-        const owner = currentUser, key = versionKey(owner), linkId = currentAccount().linkUserId;
-        await unbindFile();
-        if(currentUser !== owner) return;
-        try{ mergeBrowserChanges(); }
-        catch(e){ toast(e.message, 'error'); return; }
-        const before = structuredClone(blob), draftKey = dailyDraftKey();
-        delete blob.accounts[currentUser];
-        delete blob.records[currentUser];
-        delete blob.settings.users[currentUser];
-        currentUser = null;
-        blob.settings.session = null;
-        blob.settings.lastUser = Object.keys(blob.accounts)[0] || '';
-        if(!commit(true)){ blob = before; currentUser = owner; return; }
-        showAuth();
-        try{
-          localStorage.removeItem(draftKey);
-          if(before.accounts[owner].userId) await idbDel('upgrade:'+before.accounts[owner].userId);
-          await versionLock(key, () => idbDel(key));
-          if(linkId){
-            await versionLock('workLink:' + linkId, () => idbDel('workLink:' + linkId));
-            localStorage.setItem('workLinkChange:' + linkId,uid());
-          }
-        }catch{ return toast('账号已删除，本机历史数据未能完全清理','error'); }
-        toast('账号已删除', 'info');
-      }
-    });
-  };
   $('#btn-ai-save').onclick = () => {
-    Object.assign(currentSettings().ai, aiConfigFromForm());
+    const settings = currentSettings(), before = {...settings.ai};
+    Object.assign(settings.ai, aiConfigFromForm());
     touchSettings();
-    commit();
+    if(!commit()){ settings.ai = before; return; }
+    aiDraft = null;
     toast('AI 配置已保存', 'success');
   };
   $('#btn-ai-test').onclick = async ev => {
@@ -3617,10 +4033,12 @@ function renderSettings(){
   };
   $('#ai-model-list').onchange = ev => {
     if(ev.target.value) $('#ai-model').value = ev.target.value;
+    aiDraft = aiConfigFromForm();
     $('#ai-test-status').textContent = '';
   };
-  for(const id of ['ai-base','ai-key','ai-model','ai-protocol','ai-transport']){
+  for(const id of ['ai-toggle','ai-base','ai-key','ai-model','ai-protocol','ai-transport']){
     $('#' + id).addEventListener('input', () => {
+      aiDraft = aiConfigFromForm();
       $('#ai-test-status').textContent = '';
       if(id !== 'ai-model'){
         $('#ai-model-list-field').hidden = true;
@@ -3629,53 +4047,166 @@ function renderSettings(){
       }
     });
   }
+}
+function renderAccountPage(){
+  const acc = currentAccount(), display = acc.displayName || acc.name;
+  managementPage(`
+    <div class="account-identity">
+      <span class="avatar" aria-hidden="true">${esc(display.slice(0,1))}</span>
+      <div><strong>${esc(display)}</strong>
+        ${acc.userId ? `<div class="account-id"><span>账号 ID</span><code>${esc(acc.userId)}</code>
+          <button class="icon-btn" id="copy-account-id" type="button" title="复制账号 ID" aria-label="复制账号 ID">${icon('copy',14)}</button></div>`
+        : '<div class="account-id">旧版账号</div>'}
+      </div>
+    </div>
+    <section class="manage-section">
+      <h2>个人资料</h2>
+      <form class="manage-form" id="account-form">
+        <div class="row2">
+          <label class="field"><span>显示名</span><input id="acc-display" value="${esc(display)}"></label>
+          <label class="field"><span>登录用户名</span><input id="acc-name" autocomplete="username" value="${esc(acc.name)}" ${acc.userId ? '' : 'readonly'}></label>
+        </div>
+        <label class="field" id="acc-verify" hidden><span>当前密码（验证改名）</span><input id="acc-password" type="password" autocomplete="current-password"></label>
+        <div class="btn-row"><button class="btn primary sm" id="btn-acc-save" type="submit">${icon('check',14)}保存资料</button></div>
+      </form>
+    </section>
+    <section class="manage-section">
+      <h2>账号安全</h2>
+      ${acc.userId ? `<form class="manage-form" id="password-form">
+        <label class="field"><span>当前密码</span><input id="pwd-old" type="password" autocomplete="current-password"></label>
+        <div class="row2">
+          <label class="field"><span>新密码（至少 8 位）</span><input id="pwd-new" type="password" autocomplete="new-password"></label>
+          <label class="field"><span>确认新密码</span><input id="pwd-confirm" type="password" autocomplete="new-password"></label>
+        </div>
+        <div class="btn-row"><button class="btn ghost sm" id="btn-pwd" type="submit">修改密码</button></div>
+      </form><div class="divider"></div>` : ''}
+      <div class="btn-row">
+        <button class="btn ghost sm" id="btn-security">${acc.userId ? '重新生成恢复密钥' : '升级账号'}</button>
+        ${Object.hasOwn(acc,'legacyCreatedAt') ? '<button class="btn ghost sm" id="upgrade-copy">导出升级前备份</button>' : ''}
+      </div>
+      ${!acc.userId ? '<p class="hint">升级后可以修改用户名和密码，并生成恢复密钥。</p>' : ''}
+    </section>
+    <section class="manage-section account-controls">
+      <button class="btn ghost sm" id="btn-logout2">退出登录</button>
+      <button class="btn danger-ghost sm" id="btn-del-account">${icon('trash',14)}注销并删除账号</button>
+    </section>`, 'account-layout');
+  if($('#copy-account-id')) $('#copy-account-id').onclick = () => copyText(acc.userId, '账号 ID 已复制');
+  $('#acc-name').oninput = () => {
+    const changed = $('#acc-name').value.trim() !== acc.name;
+    $('#acc-verify').hidden = !changed;
+    if(!changed) $('#acc-password').value = '';
+  };
   $('#btn-security').onclick = securityModal;
   if($('#upgrade-copy')) $('#upgrade-copy').onclick = async () => {
     const data = await idbGet('upgrade:'+acc.userId);
     if(!data || currentAccount() !== acc) return toast('本浏览器未找到升级备份','info');
     downloadText('工记_升级前_'+acc.name+'.json',data);
   };
-  $('#btn-transfer').onclick = () => $('#transfer-file').click();
-  $('#transfer-file').onchange = previewTransfer;
-  $('#btn-acc-save').onclick = () => authAction(async () => {
-    const account = currentAccount(), key = currentUser, name = $('#acc-name').value.trim();
-    const v = $('#acc-display').value.trim();
-    if(!v){ toast('显示名不能为空', 'error'); return; }
-    if(name !== account.name){
-      if(!account.userId || !validName(name)) throw new Error('用户名需为 2-20 位字母、数字、中文或下划线');
-      if(!await localAuth.verify(account,$('#pwd-old').value)) throw new Error('修改用户名需要正确的当前密码');
-      mergeBrowserChanges();
-      if([name.toLowerCase(),accountKey(name)].some(k => k && k !== key && blob.accounts[k])) throw new Error('该用户名已注册或保留');
-      saveIdentity(key,account,{name,displayName:v});
-    }else{
-      const before = structuredClone(account);
-      account.displayName = v; account.updatedAt = Date.now();
-      if(!commit()){ blob.accounts[key] = before; return; }
-    }
-    toast('账号信息已更新', 'success');
-  });
-  $('#btn-pwd').onclick = () => authAction(async () => {
-    const old1 = $('#pwd-old').value, nw = $('#pwd-new').value;
-    if(nw.length < 8) throw new Error('新密码至少 8 位');
-    const account = currentAccount(), key = currentUser;
-    if(!account.userId || !await localAuth.verify(account,old1)) throw new Error('当前密码不正确');
-    saveIdentity(key,account,await localAuth.credentials(nw));
-    toast('密码已修改', 'success');
-  });
+  $('#account-form').onsubmit = e => {
+    e.preventDefault();
+    authAction(async () => {
+      const account = currentAccount(), key = currentUser, name = $('#acc-name').value.trim();
+      const v = $('#acc-display').value.trim();
+      if(!v) throw new Error('显示名不能为空');
+      if(name !== account.name){
+        if(!account.userId || !validName(name)) throw new Error('用户名需为 2-20 位字母、数字、中文或下划线');
+        if(!await localAuth.verify(account,$('#acc-password').value)) throw new Error('修改用户名需要正确的当前密码');
+        mergeBrowserChanges();
+        if([name.toLowerCase(),accountKey(name)].some(k => k && k !== key && blob.accounts[k])) throw new Error('该用户名已注册或保留');
+        saveIdentity(key,account,{name,displayName:v});
+      }else{
+        const before = structuredClone(account);
+        account.displayName = v; account.updatedAt = Date.now();
+        if(!commit()){ blob.accounts[key] = before; return; }
+        renderAccountPage();
+      }
+      toast('账号信息已更新', 'success');
+      $('#btn-acc-save')?.focus({preventScroll:true});
+    });
+  };
+  if($('#password-form')) $('#password-form').onsubmit = e => {
+    e.preventDefault();
+    authAction(async () => {
+      const old1 = $('#pwd-old').value, nw = $('#pwd-new').value;
+      if(nw.length < 8) throw new Error('新密码至少 8 位');
+      if(nw !== $('#pwd-confirm').value) throw new Error('两次输入的新密码不一致');
+      const account = currentAccount(), key = currentUser;
+      if(!account.userId || !await localAuth.verify(account,old1)) throw new Error('当前密码不正确');
+      saveIdentity(key,account,await localAuth.credentials(nw));
+      toast('密码已修改', 'success');
+      $('#btn-pwd')?.focus({preventScroll:true});
+    });
+  };
   $('#btn-logout2').onclick = logout;
+  $('#btn-del-account').onclick = confirmDeleteAccount;
+}
+
+function confirmDeleteAccount(){
+  confirmModal({
+    title:'注销并删除我的账号？',
+    body:'将删除此浏览器中的账号、记录、回收站、本机历史版本和配置。磁盘上的 JSON 文件会保留。',
+    danger:true, okText:'删除账号', requireText:currentAccount().name,
+    onOk:async () => {
+      const owner = currentUser, key = versionKey(owner), linkId = currentAccount().linkUserId;
+      await unbindFile();
+      if(currentUser !== owner) return;
+      try{ mergeBrowserChanges(); }
+      catch(e){ toast(e.message, 'error'); return; }
+      const before = structuredClone(blob), draftKey = dailyDraftKey();
+      delete blob.accounts[currentUser];
+      delete blob.records[currentUser];
+      delete blob.settings.users[currentUser];
+      currentUser = null;
+      blob.settings.session = null;
+      blob.settings.lastUser = Object.keys(blob.accounts)[0] || '';
+      if(!commit(true)){ blob = before; currentUser = owner; return; }
+      showAuth();
+      try{
+        localStorage.removeItem(draftKey);
+        if(before.accounts[owner].userId) await idbDel('upgrade:'+before.accounts[owner].userId);
+        await versionLock(key, () => idbDel(key));
+        if(linkId){
+          await versionLock('workLink:' + linkId, () => idbDel('workLink:' + linkId));
+          localStorage.setItem('workLinkChange:' + linkId,uid());
+        }
+      }catch{ return toast('账号已删除，本机历史数据未能完全清理','error'); }
+      toast('账号已删除', 'info');
+    }
+  });
 }
 
 /* ========== 视图调度 ========== */
 function updateNav(){
-  $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  const management = MANAGEMENT_PAGES.some(([id]) => id === view);
+  $$('.nav-item').forEach(b => {
+    const current = b.dataset.view === view;
+    b.classList.toggle('active', current || (management && b.dataset.view === 'settings'));
+    if(current) b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  });
+  if(view === 'account') $('#account-entry').setAttribute('aria-current','page');
+  else $('#account-entry').removeAttribute('aria-current');
+}
+function openView(target){
+  if(target === view) return;
+  view = target;
+  if(view === 'weekly'){ weekMode = 'week'; weekOffset = 0; customRange = null; }
+  if(view === 'monthly'){ const n = new Date(); monthY = n.getFullYear(); monthM = n.getMonth() + 1; }
+  renderView();
+  window.scrollTo(0,0);
 }
 function renderView(){
+  closeDatePicker();
   updateNav();
   try {
     if(view === 'daily') buildDaily();
     else if(view === 'weekly') renderWeekly();
     else if(view === 'monthly') renderMonthly();
     else if(view === 'trash') renderTrash();
+    else if(view === 'data') renderDataPage();
+    else if(view === 'link') renderLinkPage();
+    else if(view === 'ai') renderAIPage();
+    else if(view === 'account') renderAccountPage();
     else renderSettings();
   } catch(err){
     console.error('[render]', err);
@@ -3687,10 +4218,7 @@ function renderView(){
 function refreshApp(){
   if(!currentUser || !blob.accounts[currentUser]) return;
   updateChrome();
-  if(view === 'settings'){
-    updateDataStatus();
-    return;
-  }
+  if(MANAGEMENT_PAGES.some(([id]) => id === view)) return;
   if(view === 'daily'){ updateDaily(); return; }
   if(view === 'trash' && $('#trash-results')){ renderTrashResults(true); return; }
   renderView();
@@ -3703,7 +4231,7 @@ function updateChrome(){
   const badge = $('#nav-badge');
   if(badge){
     const t = todayStr();
-    const n = myRecords().filter(e => e.date === t).length;
+    const n = workEntries(myRecords()).filter(e => e.date === t).length;
     badge.textContent = n;
     badge.style.display = n ? '' : 'none';
   }
@@ -3744,19 +4272,32 @@ function wireAuth(){
   $('#register-form').addEventListener('submit', e => { e.preventDefault(); authAction(doRegister); });
 }
 function wireShell(){
+  document.addEventListener('click', e => {
+    const trigger = e.target.closest('[data-date-field]');
+    if(trigger) openDatePicker(trigger);
+  });
+  document.addEventListener('pointerdown', e => {
+    if(datePicker && !datePicker.panel.contains(e.target) && !datePicker.trigger.contains(e.target)) closeDatePicker();
+  });
+  document.addEventListener('input', e => {
+    if(e.target.matches('input[hidden]:is([type="date"],[type="month"])')) updateDateField(e.target);
+  },true);
+  window.addEventListener('resize', positionDatePicker);
+  window.addEventListener('scroll', positionDatePicker, true);
   $('.nav-item[data-view="trash"]').insertAdjacentHTML('afterbegin',icon('trash',18));
-  $('#storage-location').onclick = () => { view = 'settings'; renderView(); };
-  $$('.nav-item').forEach(b => b.addEventListener('click', () => {
-    const target = b.dataset.view;
-    if(target === view) return;
-    view = target;
-    if(view === 'weekly'){ weekMode = 'week'; weekOffset = 0; customRange = null; }
-    if(view === 'monthly'){ const n = new Date(); monthY = n.getFullYear(); monthM = n.getMonth() + 1; }
-    renderView();
-  }));
+  $('#account-entry').insertAdjacentHTML('beforeend',icon('chevR',15));
+  $('#account-entry').onclick = () => openView('account');
+  $('#storage-location').onclick = () => openView('data');
+  $$('.nav-item').forEach(b => b.addEventListener('click', () => openView(b.dataset.view)));
   $('#theme-btn').addEventListener('click', cycleTheme);
   $('#logout-btn').addEventListener('click', logout);
   $('#view-root').addEventListener('click', e => {
+    const management = e.target.closest('[data-manage-view]');
+    if(management){
+      openView(management.dataset.manageView);
+      $('.manage-nav [aria-current="page"]')?.focus({preventScroll:true});
+      return;
+    }
     const es = e.target.closest('[data-es]');
     if(es){
       dailyFilter.range = es.dataset.es;
@@ -3825,7 +4366,15 @@ function wireShell(){
   $('#modal-root').addEventListener('click', e => {
     if(e.target.classList.contains('overlay') && e.target.dataset.dismiss === '1') closeModal();
   });
-  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('#recovery-secret')) closeModal(); });
+  document.addEventListener('keydown', e => {
+    if(e.key === 'Escape' && datePicker){
+      e.preventDefault();
+      closeDatePicker(true);
+      return;
+    }
+    if(e.key === 'Escape' && !e.defaultPrevented && !$('#recovery-secret') &&
+       !e.target?.closest?.('select')?.matches(':open')) closeModal();
+  });
   $('#import-file').addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -3852,7 +4401,7 @@ function wireShell(){
   window.addEventListener('focus', () => {
     syncIfActive();
     autoPlanSync('focus');
-    if(currentUser && view === 'settings') refreshAIServiceStatus();
+    if(currentUser && view === 'ai') refreshAIServiceStatus();
   });
   window.addEventListener('storage', event => {
     if(currentUser && currentAccount()?.linkUserId && event.key === 'workLinkChange:' + currentAccount().linkUserId){

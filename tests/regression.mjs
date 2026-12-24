@@ -99,7 +99,10 @@ async function fill(values) {
 }
 
 async function navigate(view) {
-  await click(`.nav-item[data-view="${view}"]`);
+  if (['data','link','ai','account'].includes(view)) {
+    if (!await evaluate(`!!$('.manage-nav')`)) await click('.nav-item[data-view="settings"]');
+    await click(`[data-manage-view="${view}"]`);
+  } else await click(`.nav-item[data-view="${view}"]`);
 }
 
 async function capture(name) {
@@ -291,7 +294,7 @@ try {
         String(url).replace('http://127.0.0.1:17654', ${JSON.stringify(bridgeBase)}), init);
         window.qaBridgeFetch = window.fetch`);
       await register('qa_ai');
-      await navigate('settings');
+      await navigate('ai');
       await fill([['#ai-base', apiBase + '/responses/v1'], ['#ai-key', 'qa-ai-key'], ['#ai-model', 'test-model']]);
       await click('#btn-ai-models');
       await waitFor(() => evaluate("!document.querySelector('#btn-ai-models').disabled"), 'AI model list');
@@ -352,7 +355,7 @@ try {
       await navigate('monthly');
       await click('#mm-ai');
       await waitFor(() => evaluate("document.querySelector('#mm-report').textContent === 'Responses result'"), 'monthly AI report');
-      await navigate('settings');
+      await navigate('ai');
       await evaluate(`window.qaAiOnline = false;
         window.qaAiLaunches = 0;
         window.qaAiDropNextRequest = false;
@@ -400,7 +403,7 @@ try {
       await waitFor(() => evaluate("!document.querySelector('#ai-launch-confirm') && !document.querySelector('#w-ai').disabled"), 'automatic report retry');
       assert.equal(await evaluate("document.querySelector('#w-report').textContent"), 'Responses result');
       assert.equal(await evaluate('qaAiLaunches'), 4);
-      await navigate('settings');
+      await navigate('ai');
       await evaluate('qaAiDropNextRequest = true');
       await click('#btn-ai-test');
       await waitFor(() => evaluate("!document.querySelector('#btn-ai-test').disabled"), 'bridge stops after health check');
@@ -417,7 +420,7 @@ try {
       })()`);
       assert.match(launchError, /首次使用/);
       assert.equal(await evaluate('aiBridgeStartTask'), null, 'Failed startup must allow another attempt');
-      await navigate('settings');
+      await navigate('ai');
       await fill([['#ai-transport', 'direct']]);
       await evaluate("window.fetch = () => Promise.reject(new TypeError('offline'))");
       await click('#btn-ai-test');
@@ -582,7 +585,7 @@ try {
   });
 
   await test('JSON binding and automatic writes preserve accounts and records', async () => {
-    await navigate('settings');
+    await navigate('data');
     await installFileHandle();
     await click('#btn-file-new');
     await waitFor(() => evaluate("!!document.querySelector('#btn-file-unbind')"), 'binding');
@@ -599,7 +602,7 @@ try {
   await test('typing during an automatic file write keeps the same editor, focus and caret', async () => {
     await withFreshDevice(async () => {
       await register('qa_typing');
-      await navigate('settings');
+      await navigate('data');
       await installFileHandle();
       await click('#btn-file-new');
       await waitFor(() => evaluate('fileConnected && qaFile.writes > 0'), 'typing test binding');
@@ -626,7 +629,7 @@ try {
   await test('background record and category updates preserve focused fields and selections', async () => {
     await withFreshDevice(async () => {
       await register('qa_focus');
-      await navigate('settings');
+      await navigate('data');
       await installFileHandle();
       await click('#btn-file-new');
       await waitFor(() => evaluate('fileConnected && qaFile.writes > 0'), 'focus test binding');
@@ -672,7 +675,7 @@ try {
   await test('idle remote drafts update and clear in place without stealing focus', async () => {
     await withFreshDevice(async () => {
       await register('qa_idle_draft');
-      await navigate('settings');
+      await navigate('data');
       await installFileHandle();
       await click('#btn-file-new');
       await waitFor(() => evaluate('fileConnected && qaFile.writes > 0'), 'idle draft binding');
@@ -713,7 +716,7 @@ try {
   await test('a newer remote draft cannot interrupt active IME composition', async () => {
     await withFreshDevice(async () => {
       await register('qa_ime');
-      await navigate('settings');
+      await navigate('data');
       await installFileHandle();
       await click('#btn-file-new');
       await waitFor(() => evaluate('fileConnected && qaFile.writes > 0'), 'IME test binding');
@@ -749,7 +752,7 @@ try {
   await test('typing after a remote draft merge survives delayed file completion', async () => {
     await withFreshDevice(async () => {
       await register('qa_merge_typing');
-      await navigate('settings');
+      await navigate('data');
       await installFileHandle();
       await click('#btn-file-new');
       await waitFor(() => evaluate('fileConnected && qaFile.writes > 0'), 'merge typing binding');
@@ -788,7 +791,7 @@ try {
     await login('qa_beta');
     assert.equal(await evaluate('fileHandle'), null);
     await installFileHandle();
-    await navigate('settings');
+    await navigate('data');
     await click('#btn-file-new');
     await waitFor(() => evaluate('fileConnected'), 'beta file binding');
     assert.deepEqual(await evaluate('Object.keys(JSON.parse(qaFile.data).accounts)'), ['qa_beta']);
@@ -806,8 +809,11 @@ try {
     await click('#btn-add');
     await installFileHandle();
     await evaluate('bindNewFile()');
-    await navigate('settings');
-    await fill([['#pwd-old','qa-password'],['#pwd-new','qa-new-password']]);
+    await navigate('account');
+    await fill([['#pwd-old','qa-password'],['#pwd-new','qa-new-password'],['#pwd-confirm','wrong-password']]);
+    await click('#btn-pwd');
+    assert.match(await evaluate(`$('#toast-root').innerText`), /两次输入的新密码不一致/);
+    await fill([['#pwd-confirm','qa-new-password']]);
     await click('#btn-pwd');
     await waitFor(() => evaluate(`$('#pwd-new').value === ''`),'password update');
     await logout();
@@ -817,7 +823,7 @@ try {
     await waitFor(() => evaluate('!!window.finishPermission'), 'delayed permission');
     assert.equal(await evaluate(`$('#banner-root').childElementCount`),0);
     assert.match(await evaluate(`$('#storage-location').textContent`),/正在恢复/);
-    await navigate('settings');
+    await navigate('data');
     assert.equal(await evaluate(`$('#btn-file-new').disabled && !$('#ds-reconnect')`),true);
     await evaluate(`finishPermission('granted')`);
     await waitFor(() => evaluate('!fileRestoring && fileConnected'), 'restored binding');
@@ -852,7 +858,7 @@ try {
   }));
 
   await test('unbind and existing-file binding update the status controls', async () => {
-    await navigate('settings');
+    await navigate('data');
     await click('#btn-file-unbind');
     await waitFor(() => evaluate('fileHandle === null'), 'unbind');
     assert.equal(await evaluate("!!document.querySelector('#btn-file-unbind')"), false);
@@ -883,7 +889,9 @@ try {
   });
 
   await test('export downloads valid JSON and preserves unsaved settings', async () => {
+    await navigate('ai');
     await fill([['#ai-base', 'https://pending.example/v1'], ['#ai-model', 'unsaved-model']]);
+    await navigate('data');
     await click('#btn-export');
     await waitFor(async () => fs.readdirSync(downloads).some(name => name.endsWith('.json')), 'backup download');
     const filename = fs.readdirSync(downloads).find(name => name.endsWith('.json'));
@@ -894,15 +902,18 @@ try {
     assert.deepEqual(Object.keys(backup.settings.users), ['qa_alpha']);
     assert.ok(backup.settings.users.qa_alpha.categories.includes('My category'));
     assert.equal(backup.settings.session, null);
-    assert.equal(await evaluate("document.querySelector('#ai-model').value"), 'unsaved-model');
+    assert.notEqual(backup.settings.users.qa_alpha.ai.model, 'unsaved-model');
     assert.equal(await evaluate("document.querySelector('#last-export').textContent === lastExportText()"), true);
     assert.ok(await evaluate('JSON.parse(localStorage.getItem(LS_KEY)).settings.lastExportAt'));
+    await navigate('ai');
+    assert.equal(await evaluate("document.querySelector('#ai-model').value"), 'unsaved-model');
   });
 
   let portableSnapshot;
   await test('personal JSON includes account, preferences, categories and unsaved drafts', async () => {
     await fill([['#ai-base', 'https://example.invalid/v1'], ['#ai-model', 'portable-model'], ['#ai-key', 'qa-fake-key']]);
     await click('#btn-ai-save');
+    await navigate('settings');
     await click('#s-theme button[data-v="dark"]');
     await navigate('daily');
     await fill([['#f-category', '\u5176\u4ed6'], ['#f-category-name', 'Portable draft category'], ['#f-content', 'Draft for another computer']]);
@@ -952,7 +963,7 @@ try {
       assert.equal(await evaluate('fileConnected && fileOwner === "qa_alpha"'), true);
       assert.deepEqual(await evaluate('Object.keys(JSON.parse(qaFile.data).accounts)'), ['qa_alpha']);
     });
-    await navigate('settings');
+    await navigate('data');
   });
 
   await test('legacy JSON import normalizes accounts, deduplicates and updates', async () => {
@@ -1021,7 +1032,7 @@ try {
   await test('two devices retain independent new records when the shared JSON changes', async () => {
     const snapshot = await evaluate('personalBlob()');
     await installFileHandle(snapshot);
-    await navigate('settings');
+    await navigate('data');
     await click('#btn-file-open');
     await waitFor(() => evaluate('fileConnected'), 'sync file binding');
     const remote = await withFreshDevice(async () => {
@@ -1058,9 +1069,10 @@ try {
       await fill([['#m-category', '\u5176\u4ed6'], ['#m-category-name', 'Category from another device']]);
       await click('#m-category-remember');
       await click('#m-save');
-      await navigate('settings');
+      await navigate('ai');
       await fill([['#ai-model', 'model-from-another-device']]);
       await click('#btn-ai-save');
+      await navigate('settings');
       await click('#s-theme button[data-v="light"]');
       await navigate('daily');
       await fill([['#f-content', 'Unfinished draft from another device']]);
@@ -1137,7 +1149,7 @@ try {
   });
 
   await test('read-only files require write permission before binding', async () => {
-    await navigate('settings');
+    await navigate('data');
     await click('#btn-file-unbind');
     await waitFor(() => evaluate('fileHandle === null'), 'unbind before permission test');
     await evaluate("qaFile.permission = 'denied'");
@@ -1159,7 +1171,7 @@ try {
       return data;
     })()`);
     await installFileHandle(legacy);
-    await navigate('settings');
+    await navigate('data');
     await click('#btn-file-open');
     await waitFor(() => evaluate('fileConnected && fileLegacy'), 'legacy binding');
     const saved = await evaluate('JSON.parse(qaFile.data)');
@@ -1336,7 +1348,7 @@ try {
   }
   await test('new link uses chosen directory and filename, real handle persists after reload', () => withPrivateDirectory(async () => {
     await register('qa_directory');
-    await navigate('settings');
+    await navigate('link');
     await evaluate(`navigator.storage.getDirectory().then(dir => { window.showDirectoryPicker = async () => dir; })`);
     await click('#plan-new');
     await fill([['#plan-name','custom-name']]);
@@ -1356,7 +1368,7 @@ try {
 
   await test('blank links require confirmation and a later planner must be approved', () => withFreshDevice(async () => {
     await register('qa_empty');
-    await navigate('settings');
+    await navigate('link');
     for(const text of ['', '  \n', '{}']){
       await installFileHandle(text);
       await openPlan();
@@ -1387,7 +1399,7 @@ try {
     assert.equal(await evaluate('planState.error'), '');
     await logout();
     await register('qa_other');
-    await navigate('settings');
+    await navigate('link');
     assert.equal(await evaluate('!!planState.binding'), false);
     await planAction('#plan-open');
     assert.equal(await evaluate(`!!$('#confirm-ok')`), false);
@@ -1397,13 +1409,26 @@ try {
   await test('planner-first pairing deduplicates by log, preserves edits, respects filters and unlink', () => withFreshDevice(async () => {
     await register('qa_plan');
     await installFileHandle(planSample);
-    await navigate('settings');
+    await navigate('link');
     await openPlan();
     assert.match(await evaluate(`$('#modal-root').textContent`), /other_name/);
     await planAction('#confirm-ok');
     await planAction('#plan-sync');
     assert.equal(await evaluate('myRecords().length'), 1);
     assert.equal(await evaluate('myRecords()[0].hours'), 2);
+    assert.equal(await evaluate(`getComputedStyle($('#plan-panel .manage-grid')).gridTemplateColumns.split(' ').length`), 2);
+    if (screenshots) {
+      await evaluate(`setTheme('dark'); Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})))`);
+      await capture('link-connected-dark');
+    }
+    await send('Emulation.setDeviceMetricsOverride', {width:320,height:900,deviceScaleFactor:1,mobile:true});
+    try {
+      assert.equal(await evaluate(`getComputedStyle($('#plan-panel .manage-grid')).gridTemplateColumns.split(' ').length`), 1);
+      assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), true);
+      await capture('link-connected-mobile');
+    } finally {
+      await send('Emulation.clearDeviceMetricsOverride');
+    }
     await evaluate('openEntryModal(myRecords()[0])');
     await fill([['#m-content','My summary']]);
     await click('#m-save');
@@ -1431,9 +1456,201 @@ try {
     assert.equal(await evaluate('myRecords().length'), 1);
   }));
 
+  await test('extended plan v1 displays execution details and keeps published notes out of work reports', () => withFreshDevice(async () => {
+    await register('qa_plan_details');
+    const start = new Date(2026, 11, 20, 10, 20).getTime();
+    const sessions = [
+      {startAt:start, endAt:start + 3600000, endReason:'paused'},
+      {startAt:start + 7200000, endAt:start + 9000000, endReason:'completed'}
+    ];
+    const execution = {...planSample.workLogs[0], kind:'execution', taskTitle:'Device setup',
+      content:'Device setup\nVerified scanner\n成果：Wiring verified\n阻碍：No spare cable\n下一步：Retest\n备注：Side note marker\nSecond remark line',
+      taskNote:'Task context', durationSeconds:5700, progress:100, status:'completed', sessions};
+    const note = {...planSample.workLogs[0], id:'note_1', taskId:'note_1', kind:'note', project:'',
+      category:'每日小记', content:'Private report marker', durationSeconds:0, progress:100, status:'completed', sessions:[]};
+    const legacyNote = {...note, id:'legacy_note', taskId:'legacy_note', kind:undefined, content:'Old note marker'};
+    await installFileHandle({...planSample, workLogs:[execution,note,legacyNote]});
+    await navigate('link');
+    await openPlan();
+    assert.match(await evaluate(`$('#plan-preview').textContent`), /小记新增 2 条/);
+    await planAction('#confirm-ok');
+    assert.deepEqual(await evaluate(`myRecords().map(r => r.kind)`), ['execution','note','note']);
+    assert.deepEqual(await evaluate(`personalBlob().records[currentUser][0].sessions`), sessions);
+    assert.deepEqual(await evaluate(`(() => {
+      const r = myRecords()[0]; return [r.content,r.remark,r.output,r.blocker,r.next];
+    })()`), ['Verified scanner','Task context\nSide note marker\nSecond remark line','Wiring verified','No spare cable','Retest']);
+
+    await navigate('daily');
+    await click('[data-range="all"]');
+    assert.deepEqual(await evaluate(`[
+      $('.entry-title').textContent, $('.entry-text').textContent,
+      $('.entry .hours').textContent.trim(), $('.entry-sessions h4').textContent,
+      $$('[data-id$="note"] .pill,[data-id$="note_1"] .pill').length,
+      $('#daily-stats .stat:nth-child(3) b').textContent
+    ]`), ['Device setup','Verified scanner','1小时 35分钟','实际时段 · 2 段',0,'1']);
+    assert.match(await evaluate(`$('.entry-sessions').innerText`), /开始 10:20\s+暂停 11:20/);
+    assert.match(await evaluate(`$('.entry-sessions').innerText`), /开始 12:20\s+完成 12:50/);
+    assert.match(await evaluate(`$('.entry-detail').innerText`), /备注\s+Task context/);
+    await click('[data-id$="day1"] [data-act="edit"]');
+    assert.deepEqual(await evaluate(`[$('#m-content').value,$('#m-remark').value]`),
+      ['Verified scanner','Task context\nSide note marker\nSecond remark line']);
+    await fill([['#m-remark','Local remark override']]);
+    await click('#m-save');
+    await send('Emulation.setDeviceMetricsOverride', { width:390, height:900, deviceScaleFactor:1, mobile:true });
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), true);
+    await send('Emulation.clearDeviceMetricsOverride');
+    await click('[data-id$="note_1"] [data-act="edit"]');
+    assert.deepEqual(await evaluate(`[!!$('#m-date'), !!$('#m-hours'), !!$('#m-status')]`), [true,false,false]);
+    await fill([['#m-content','Edited note marker']]);
+    await click('#m-save');
+
+    await navigate('weekly');
+    await fill([['#wr-start','2026-12-20'],['#wr-end','2026-12-20']]);
+    await click('[data-nav="wr-apply"]');
+    const week = await evaluate(`$('#view-root').innerText`);
+    assert.match(week, /共 1 条/);
+    assert.doesNotMatch(week, /note marker|未分类/);
+    assert.match(await evaluate(`$('#w-report').textContent`), /Wiring verified/);
+    assert.doesNotMatch(await evaluate(`$('#w-report').textContent`), /Local remark override/);
+    await navigate('monthly');
+    await fill([['#m-month','2026-12']]);
+    const month = await evaluate(`$('#view-root').innerText`);
+    assert.match(month, /共 1 条/);
+    assert.doesNotMatch(month, /note marker|每日小记/);
+
+    await navigate('link');
+    await evaluate(`{
+      const doc = JSON.parse(qaFile.data);
+      Object.assign(doc.workLogs[0], {updatedAt:200, taskTitle:'Revised title',
+        content:doc.workLogs[0].content.replace('Device setup','Revised title'),
+        taskNote:'New task context', sessions:doc.workLogs[0].sessions.slice(0,1)});
+      qaFile.data = JSON.stringify(doc);
+    }`);
+    await planAction('#plan-sync');
+    assert.deepEqual(await evaluate(`[
+      myRecords()[0].taskTitle, myRecords()[0].sessions.length, recordSeconds(myRecords()[0]),
+      myRecords()[0].remark,myRecords()[0].conflicts
+    ]`), ['Revised title',1,5700,'Local remark override',['remark']]);
+    await planAction('[data-plan="notes"]');
+    await evaluate(`{
+      const doc = JSON.parse(qaFile.data);
+      Object.assign(doc.workLogs[1], {updatedAt:200, content:'Published note revision'});
+      qaFile.data = JSON.stringify(doc);
+    }`);
+    await planAction('#plan-sync');
+    assert.equal(await evaluate(`myRecords()[1].sourceUpdatedAt`), 100);
+    await planAction('[data-plan="notes"]');
+    await planAction('[data-plan="completed"]');
+    await planAction('#plan-sync');
+    assert.deepEqual(await evaluate(`[
+      myRecords()[1].content, myRecords()[1].planValues.content, myRecords()[1].conflicts
+    ]`), ['Edited note marker','Published note revision',['content']]);
+    await evaluate(`{
+      const doc = JSON.parse(qaFile.data);
+      doc.workLogs = doc.workLogs.filter(r => r.kind !== 'note');
+      qaFile.data = JSON.stringify(doc);
+    }`);
+    await planAction('#plan-sync');
+    assert.equal(await evaluate(`myRecords().length`), 3);
+    await evaluate(`confirmDeleteEntry(myRecords()[1])`);
+    await click('#confirm-ok');
+    await evaluate(`{
+      const doc = JSON.parse(qaFile.data);
+      doc.workLogs.push(${JSON.stringify({...note, updatedAt:300})});
+      qaFile.data = JSON.stringify(doc);
+    }`);
+    await planAction('#plan-sync');
+    assert.equal(await evaluate(`myRecords().length`), 2);
+    assert.equal(await evaluate(`qaFile.writes`), 1);
+  }));
+
+  await test('title-only plan executions stay editable and old duplicate bodies are repaired', () => withFreshDevice(async () => {
+    await register('qa_title_only');
+    const title = 'Device inspection';
+    const log = {...planSample.workLogs[0], kind:'execution', taskTitle:title, content:title};
+    await installFileHandle({...planSample,workLogs:[log]});
+    await navigate('link');
+    await openPlan();
+    await planAction('#confirm-ok');
+    assert.deepEqual(await evaluate(`[myRecords()[0].content,reportEntryText(myRecords()[0])]`), ['',title]);
+
+    await navigate('daily');
+    await click('[data-range="all"]');
+    await click('[data-id$="day1"] [data-act="edit"]');
+    await fill([['#m-project','Device maintenance']]);
+    await click('#m-save');
+    assert.deepEqual(await evaluate(`[myRecords()[0].project,myRecords()[0].content,!!$('#m-save')]`),
+      ['Device maintenance','',false]);
+
+    await navigate('link');
+    for(const manual of [false,true]){
+      await evaluate(`{
+        const r = myRecords()[0];
+        r.planValues.content = r.taskTitle;
+        r.content = ${manual ? "'Local observation'" : 'r.taskTitle'};
+        r.manualFields = ${manual ? "['content','project']" : "['project']"};
+        r.updatedAt = Math.max(Date.now(),r.updatedAt + 1);
+        commit();
+      }`);
+      await planAction('#plan-sync');
+      assert.deepEqual(await evaluate(`[myRecords()[0].content,myRecords()[0].planValues.content,myRecords()[0].project]`),
+        [manual ? 'Local observation' : '', '', 'Device maintenance']);
+    }
+  }));
+
+  await test('same-revision metadata backfill preserves local edits and respects deletions', () => withFreshDevice(async () => {
+    await register('qa_plan_backfill');
+    const second = {...planSample.workLogs[0], id:'day2', date:'2026-12-21'};
+    const raw = 'Recovered title\nOriginal execution\n备注：Separate remark';
+    const third = {...second,id:'day3',content:raw,taskTitle:'Recovered title'};
+    await installFileHandle({...planSample, workLogs:[planSample.workLogs[0],second,third]});
+    await navigate('link');
+    await openPlan();
+    await planAction('#confirm-ok');
+    await evaluate(`{
+      // Simulate a record saved before the current importer recorded its type.
+      myRecords().forEach(r => {
+        r.content = r.planRawContent; r.planValues.content = r.planRawContent;
+        delete r.kind; delete r.taskTitle; delete r.sessions; delete r.planRawContent; delete r.remark;
+      });
+      commit();
+      openEntryModal(myRecords()[0]);
+    }`);
+    await fill([['#m-content','My older local edit']]);
+    await click('#m-save');
+    await evaluate(`confirmDeleteEntry(myRecords()[1])`);
+    await click('#confirm-ok');
+    await evaluate(`{
+      const doc = JSON.parse(qaFile.data);
+      for (const row of doc.workLogs) Object.assign(row, {kind:'execution',taskTitle:'Recovered title',
+        sessions:[{startAt:2000,endAt:3000,endReason:'unknown'}]});
+      qaFile.data = JSON.stringify(doc);
+    }`);
+    await planAction('#plan-sync');
+    assert.deepEqual(await evaluate(`[
+      myRecords().length,myRecords()[0].taskTitle,myRecords()[0].sessions.length,
+      myRecords()[0].content,myRecords()[0].manualFields,myRecords()[0].sourceUpdatedAt
+    ]`), [2,'Recovered title',1,'My older local edit',['content'],100]);
+    assert.deepEqual(await evaluate(`myRecords().slice(1).map(r => [r.sourceLogId,r.content,r.remark])`),
+      [['day3','Original execution','Separate remark']]);
+    const updatedAt = await evaluate(`myRecords()[0].updatedAt`);
+    await planAction('#plan-sync');
+    assert.equal(await evaluate(`myRecords()[0].updatedAt`), updatedAt);
+  }));
+
+  await test('manual remarks survive draft reload and stay separate from work content', () => withFreshDevice(async () => {
+    await register('qa_remarks');
+    await fill([['#f-content','Work performed'],['#f-remark','Local context']]);
+    await reload();
+    assert.equal(await evaluate(`$('#f-remark').value`), 'Local context');
+    await click('#btn-add');
+    assert.deepEqual(await evaluate(`[myRecords()[0].content,myRecords()[0].remark,$('#f-remark').value]`),
+      ['Work performed','Local context','']);
+  }));
+
   await test('switching files preserves history, manual mode and exact short durations', () => withFreshDevice(async () => {
     await register('qa_switch');
-    await navigate('settings');
+    await navigate('link');
     await installFileHandle(planSample);
     await openPlan();
     await planAction('#confirm-ok');
@@ -1466,12 +1683,20 @@ try {
 
   await test('wrong, malformed, duplicate and changed files are never overwritten', () => withFreshDevice(async () => {
     await register('qa_invalid');
-    await navigate('settings');
+    await navigate('link');
+    const validSession = {startAt:1000,endAt:2000,endReason:'paused'};
+    const invalidFields = [
+      {kind:'unknown'}, {taskTitle:5}, {sessions:{}}, {sessions:[{...validSession,endAt:1000}]},
+      {sessions:[{...validSession,endReason:'other'}]}, {sessions:[validSession,{...validSession,startAt:1500,endAt:2500}]}
+    ];
     for(const invalid of ['{', 'null', [], {unrelated:true}, await evaluate('personalBlob()'),
-      {...planSample,version:2}, {...planSample,workLogs:[...planSample.workLogs,...planSample.workLogs]}]){
+      {...planSample,version:2}, {...planSample,workLogs:[...planSample.workLogs,...planSample.workLogs]},
+      ...invalidFields.map(fields => ({...planSample,workLogs:[planSample.workLogs[0],
+        {...planSample.workLogs[0],id:'bad-row',...fields}]}))]){
       await installFileHandle(invalid);
       await planAction('#plan-open');
       assert.equal(await evaluate(`!!$('#confirm-ok') || !!planState.binding || qaFile.writes > 0`), false);
+      assert.equal(await evaluate('myRecords().length'), 0);
     }
     await installFileHandle('');
     await openPlan();
@@ -1486,13 +1711,13 @@ try {
     await waitFor(() => evaluate('!!versionState?.info'), 'daily backup');
     await fill([['#f-content','snapshot']]);
     await click('#btn-add');
-    await navigate('settings');
+    await navigate('data');
     await click('#backup-now');
     await waitFor(() => evaluate('versionState.info.list.length === 2'), 'manual version');
     await reload();
     await waitFor(() => evaluate('!!versionState?.info'), 'reload backups');
     assert.equal(await evaluate('versionState.info.list.length'), 2);
-    await navigate('settings');
+    await navigate('data');
     const clear = async () => {
       await click('#btn-clear-records');
       await fill([['#confirm-input','清空']]);
@@ -1504,8 +1729,10 @@ try {
     await evaluate('window.idbSet = originalWrite; void 0');
     await clear();
     assert.deepEqual(await evaluate('[myRecords().length,trashItems().length,versionState.info.list[0].reason]'), [0,1,'清空前']);
+    await navigate('account');
     await fill([['#acc-display','Keep this name']]);
     await click('#btn-acc-save');
+    await navigate('data');
     await click('#backup-history');
     await click('[data-version="0"]');
     await click('#confirm-ok');
@@ -1516,7 +1743,7 @@ try {
     await register('qa_copies');
     await fill([['#f-content','disk snapshot']]);
     await click('#btn-add');
-    await navigate('settings');
+    await navigate('data');
     await evaluate(`navigator.storage.getDirectory().then(dir => { window.showDirectoryPicker = async () => dir; })`);
     await click('#backup-dir');
     await waitFor(() => evaluate('!!versionState.info?.dir'), 'directory version');
@@ -1615,9 +1842,15 @@ try {
   await test('custom plan preview limits later sync; manual conflicts can merge and resume', () => withFreshDevice(async () => {
     await register('qa_period');
     await installFileHandle({...planSample,workLogs:[...planSample.workLogs,{...planSample.workLogs[0],id:'later',date:'2026-12-21'}]});
-    await navigate('settings');
+    await navigate('link');
     await openPlan();
-    await fill([['#plan-range','custom'],['#plan-from','2026-12-20'],['#plan-to','2026-12-19']]);
+    await fill([['#plan-range','custom'],['#plan-from','2026-12-20'],['#plan-to','2026-12-20']]);
+    await click('#plan-from-trigger');
+    await click('.date-pop [data-date-action="clear"]');
+    assert.equal(await evaluate(`$('#plan-from').value`),'');
+    await fill([['#plan-from','2026-12-20']]);
+    await click('#plan-to-trigger');
+    await click('.date-pop [data-value="2026-12-19"]');
     assert.equal(await evaluate(`$('#confirm-ok').disabled`),true);
     await fill([['#plan-to','2026-12-20']]);
     assert.match(await evaluate(`$('#plan-preview').textContent`),/新增 1 条/);
@@ -1643,7 +1876,7 @@ try {
 
   await test('unlink in another tab invalidates the remembered link', () => withPrivateDirectory(async () => {
     await register('qa_tablink');
-    await navigate('settings');
+    await navigate('link');
     await evaluate(`navigator.storage.getDirectory().then(dir => { window.showDirectoryPicker = async () => dir; })`);
     await click('#plan-new');
     await planAction('#plan-folder');
@@ -1655,7 +1888,7 @@ try {
     await send('Runtime.enable');
     await send('Page.navigate',{url});
     await waitFor(() => evaluate(`document.readyState === 'complete' && !!planState?.binding && !planState.busy`),'second tab binding');
-    await navigate('settings');
+    await navigate('link');
     await click('#plan-remove');
     await planAction('#confirm-ok');
     sessionId = first;
@@ -1666,7 +1899,7 @@ try {
   await test('retention prunes old versions and account deletion clears local history', () => withFreshDevice(async () => {
     await register('qa_retention');
     await waitFor(() => evaluate('!!versionState?.info'), 'initial version');
-    await navigate('settings');
+    await navigate('data');
     await evaluate(`(async () => {
       window.oldVersionKey = versionState.key;
       const info = await readVersions(oldVersionKey);
@@ -1678,6 +1911,7 @@ try {
     assert.equal(await evaluate('versionState.info.list.length'),0);
     await click('#backup-now');
     await waitFor(() => evaluate('versionState.info.list.length === 1'), 'new version');
+    await navigate('account');
     await click('#btn-del-account');
     await fill([['#confirm-input','qa_retention']]);
     await click('#confirm-ok');
@@ -1730,9 +1964,10 @@ try {
 
   await test('renaming and rotating recovery credentials preserve identity and reject stale secrets', () => withFreshDevice(async () => {
     await register('qa_owner');
-    await navigate('settings');
+    await navigate('account');
     await evaluate('window.original = personalBlob(); void 0');
-    await fill([['#pwd-old','qa-password'],['#acc-name','NewName']]);
+    assert.equal(await evaluate(`$('#acc-verify').hidden`), true);
+    await fill([['#acc-name','NewName'],['#acc-password','qa-password']]);
     await click('#btn-acc-save');
     await waitFor(() => evaluate(`currentAccount().name === 'NewName'`),'rename');
     await click('#btn-security');
@@ -1768,7 +2003,7 @@ try {
 
   await test('work migration copies only selected fields and skips repeated imports', () => withFreshDevice(async () => {
     await register('qa_target');
-    await navigate('settings');
+    await navigate('data');
     await evaluate(`window.sourceData = {accounts:{old:{name:'Old',hash:'foreign-secret',linkUserId:'foreign-link'}},
       records:{old:[{id:'r1',date:todayStr(),content:'Work',source:'workPlan',sourceLinkId:'foreign-link',durationSeconds:3600}]},
       settings:{users:{old:{ai:{apiKey:'foreign-secret'},categories:['Team'],draft:{content:'Draft'},
@@ -1789,7 +2024,7 @@ try {
   }));
 
   await test('recovery download matches the one-time display and is absent from JSON', async () => {
-    await navigate('settings');
+    await navigate('account');
     await click('#btn-security');
     await fill([['#security-pass','qa-password']]);
     await click('#security-go');
@@ -1803,19 +2038,174 @@ try {
     await click('#secret-done');
   });
 
+  await test('management pages group related controls and provide direct shortcuts', async () => {
+    await navigate('daily');
+    await click('#account-entry');
+    assert.deepEqual(await evaluate(`[
+      $('#view-root h1').textContent, !!$('#acc-name'), !!$('#pwd-old'), !!$('#btn-security'),
+      !!$('#btn-file-new'), $('#account-entry').getAttribute('aria-current')
+    ]`), ['账号管理',true,true,true,false,'page']);
+    await click('#storage-location');
+    assert.deepEqual(await evaluate(`[
+      $('#view-root h1').textContent, !!$('#btn-file-new'), !!$('#versions-panel'), !!$('#btn-transfer'),
+      !!$('#btn-del-account'), !!$('#plan-panel')
+    ]`), ['数据与备份',true,true,true,false,false]);
+    await click('[data-manage-view="link"]');
+    assert.equal(await evaluate(`document.activeElement === $('[data-manage-view="link"]') && !!$('#plan-panel') && !$('#ai-toggle')`), true);
+    await navigate('settings');
+    assert.deepEqual(await evaluate(`[
+      $('#view-root h1').textContent, !!$('#s-theme'), !!$('#my-categories-list'),
+      !$('#versions-panel') && !$('#acc-name') && !$('#plan-panel') && !$('#ai-toggle')
+    ]`), ['设置',true,true,true]);
+  });
+
+  await test('styled select opens in the editor, supports native keyboard selection and dismisses without closing the editor', async () => {
+    if (!await evaluate(`CSS.supports('appearance','base-select')`)) return;
+    await navigate('daily');
+    const previousTheme = await evaluate('currentTheme()');
+    const key = async (key, code, virtual) => {
+      const params = {key, code, windowsVirtualKeyCode:virtual};
+      await send('Input.dispatchKeyEvent', {type:'rawKeyDown',...params});
+      await send('Input.dispatchKeyEvent', {type:'keyUp',...params});
+    };
+    const openSelect = async selector => {
+      const {x,y} = await evaluate(`(() => {
+        const el = $(${JSON.stringify(selector)});
+        el.scrollIntoView({block:'nearest'});
+        const r = el.getBoundingClientRect();
+        return {x:r.left + r.width / 2,y:r.top + r.height / 2};
+      })()`);
+      await send('Input.dispatchMouseEvent', {type:'mousePressed',button:'left',clickCount:1,x,y});
+      await send('Input.dispatchMouseEvent', {type:'mouseReleased',button:'left',clickCount:1,x,y});
+      await waitFor(() => evaluate(`$(${JSON.stringify(selector)}).matches(':open')`), 'select picker open');
+    };
+    try {
+      await evaluate(`setTheme('light'); openEntryModal()`);
+      await openSelect('#m-category');
+      assert.deepEqual(await evaluate(`[
+        getComputedStyle($('#m-category')).appearance,
+        getComputedStyle($('#m-category'), '::picker(select)').borderRadius,
+        getComputedStyle($('#m-category option:checked'), '::checkmark').order
+      ]`), ['base-select','8px','1']);
+      await capture('select-editor-light');
+      await key('ArrowDown','ArrowDown',40);
+      await key('Enter','Enter',13);
+      assert.equal(await evaluate(`$('#m-category').value`), 'BUG 修复');
+      await openSelect('#m-category');
+      await key('Escape','Escape',27);
+      assert.equal(await evaluate(`!!$('#m-category') && !$('#m-category').matches(':open')`), true);
+      await key('Escape','Escape',27);
+      assert.equal(await evaluate(`!!$('#m-category')`), false);
+      await send('Emulation.setDeviceMetricsOverride', {width:390,height:900,deviceScaleFactor:1,mobile:true});
+      await evaluate(`setTheme('dark')`);
+      await openSelect('#f-category');
+      assert.equal(await evaluate(`getComputedStyle($('#f-category'), '::picker(select)').scrollbarWidth`), 'none');
+      const rect = await evaluate(`(() => {
+        const r = $('#f-category option:checked').getBoundingClientRect();
+        return r.width > 0 && r.left >= 0 && r.right <= innerWidth;
+      })()`);
+      assert.equal(rect, true);
+      await capture('select-category-dark-mobile');
+      const {x,y} = await evaluate(`(() => {
+        const r = $('#f-category option:checked').getBoundingClientRect();
+        return {x:r.left + r.width / 2,y:r.top + r.height / 2};
+      })()`);
+      const top = () => evaluate(`$('#f-category option:last-child').getBoundingClientRect().top`);
+      const before = await top();
+      await send('Input.dispatchMouseEvent', {type:'mouseWheel',x,y,deltaX:0,deltaY:160});
+      await waitFor(async () => await top() < before, 'long category list scrolls without a scrollbar');
+      await key('Escape','Escape',27);
+    } finally {
+      await send('Emulation.clearDeviceMetricsOverride');
+      await evaluate(`closeModal(); setTheme(${JSON.stringify(previousTheme)})`);
+    }
+  });
+
+  await test('date and month pickers preserve form values and fit a narrow editor', async () => {
+    await navigate('daily');
+    const previousTheme = await evaluate('currentTheme()');
+    const previousDate = await evaluate(`$('#f-date').value`);
+    const key = async (key, virtual) => {
+      await send('Input.dispatchKeyEvent', {type:'keyDown',key,windowsVirtualKeyCode:virtual,
+        ...(key === 'Enter' ? {text:'\r'} : {})});
+      await send('Input.dispatchKeyEvent', {type:'keyUp',key,windowsVirtualKeyCode:virtual});
+    };
+    try {
+      await evaluate(`setTheme('light')`);
+      await fill([['#f-date','2024-02-28']]);
+      await click('#f-date-trigger');
+      if (screenshots) await evaluate(`Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})))`);
+      await capture('date-daily-light');
+      await key('ArrowRight',39);
+      assert.equal(await evaluate(`document.activeElement.dataset.value`), '2024-02-29');
+      await key('Enter',13);
+      assert.deepEqual(await evaluate(`[$('#f-date').value, $('#f-date-trigger span').textContent, !!$('.date-pop')]`),
+        ['2024-02-29','2024-02-29',false]);
+      await navigate('weekly');
+      await fill([['#wr-start','2024-02-28'],['#wr-end','2024-03-07']]);
+      await click('#wr-start-trigger');
+      await click('.date-pop [data-value="2024-02-29"]');
+      await click('#wr-end-trigger');
+      await click('.date-pop [data-value="2024-03-08"]');
+      await click('[data-nav="wr-apply"]');
+      assert.match(await evaluate(`$('.period-title strong').textContent`), /2024-02-29 ~ 2024-03-08/);
+      await navigate('monthly');
+      await fill([['#m-month','2025-06']]);
+      await click('#m-month-trigger');
+      await capture('month-report-light');
+      await click('.date-pop [data-date-action="prev"]');
+      await click('.date-pop [data-value="2024-02"]');
+      assert.equal(await evaluate(`$('#m-month').value`), '2024-02');
+      await send('Emulation.setDeviceMetricsOverride', {width:320,height:560,deviceScaleFactor:1,mobile:true});
+      await evaluate(`setTheme('dark'); openEntryModal()`);
+      await evaluate(`Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})))`);
+      await click('#m-date-trigger');
+      await click('.date-pop [data-date-action="mode"]');
+      const month = await evaluate('todayStr().slice(0,7)');
+      await click(`.date-pop [data-value="${month}"]`);
+      assert.equal(await evaluate(`(() => {
+        const r = $('.date-pop').getBoundingClientRect();
+        const trigger = $('#m-date-trigger');
+        return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+          trigger.scrollWidth <= trigger.clientWidth &&
+          $('span',trigger).getBoundingClientRect().height < 22;
+      })()`), true);
+      await capture('date-editor-dark-mobile');
+      await key('Escape',27);
+      assert.equal(await evaluate(`!!$('#m-date') && !$('.date-pop') && document.activeElement === $('#m-date-trigger')`), true);
+      await key('Escape',27);
+      assert.equal(await evaluate(`!!$('#m-date')`), false);
+    } finally {
+      await send('Emulation.clearDeviceMetricsOverride');
+      await evaluate(`closeModal(); setTheme(${JSON.stringify(previousTheme)})`);
+      await navigate('daily');
+      await fill([['#f-date',previousDate]]);
+    }
+  });
+
   await test('all views fit desktop and mobile widths without runtime errors', async () => {
-    for (const width of [1440, 390]) {
+    for (const width of [1440, 390, 320]) {
       await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 500 });
-      for (const view of ['daily', 'weekly', 'monthly', 'trash', 'settings']) {
+      for (const view of ['daily', 'weekly', 'monthly', 'trash', 'settings', 'data', 'link', 'ai', 'account']) {
         await navigate(view);
         if (view === 'daily') {
           await fill([['#f-category', '\u5176\u4ed6']]);
           await capture(`daily-${width}`);
           assert.equal(await evaluate("document.querySelector('#f-category-custom').hidden"), false);
         }
-        if (view === 'settings') await capture(`settings-${width}`);
+        if (['settings','data','link','ai','account'].includes(view)) await capture(`${view}-${width}`);
+        if (view === 'data') {
+          assert.equal(await evaluate(`$$('.manage-workspace .manage-grid').every(grid =>
+            getComputedStyle(grid).gridTemplateColumns.split(' ').length === ${width === 1440 ? 2 : 1} ||
+            grid.children.length === 1)`), true, `backup layout at ${width}px`);
+        }
+        if (view === 'account') {
+          assert.equal(await evaluate(`$('#account-form').getBoundingClientRect().width >= $('.manage-nav').getBoundingClientRect().width - 1`), true);
+        }
         assert.equal(await evaluate("document.querySelector('#view-root h1') !== null"), true, `${view} heading`);
         assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), true, `${view} at ${width}px`);
+        assert.equal(await evaluate(`!CSS.supports('appearance','base-select') ||
+          $$('select').every(el => getComputedStyle(el).appearance === 'base-select')`), true, `${view} select styles`);
       }
     }
   });
